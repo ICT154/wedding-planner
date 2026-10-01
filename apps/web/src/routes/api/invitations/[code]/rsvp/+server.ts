@@ -100,7 +100,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		type: 'rsvp_received',
 		title: 'RSVP Web Baru Diterima',
 		body: `${group?.groupName ?? 'Tamu'} telah konfirmasi RSVP via web: ${
-			status === 'attending' ? `✅ Hadir (${count} orang)` : '❌ Tidak Hadir'
+			status === 'attending' ? `Hadir (${count} orang)` : 'Tidak Hadir'
 		}`,
 		channel: 'in_app',
 		isRead: false,
@@ -113,7 +113,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		attendeesCount: count,
 		message:
 			status === 'attending'
-				? 'Terima kasih atas konfirmasinya! Sampai jumpa di hari bahagia kami 🎊'
-				: 'Terima kasih telah memberi kabar. Doa restu Anda sangat berarti bagi kami 🙏',
+				? 'Terima kasih atas konfirmasinya. Sampai jumpa di hari bahagia kami.'
+				: 'Terima kasih telah memberi kabar. Doa restu Anda sangat berarti bagi kami.',
 	});
 };

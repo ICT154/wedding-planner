@@ -126,7 +126,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			status: 'parse_failed',
 			replyTo: phone,
 			replyText:
-				'Maaf, kami tidak memahami balasan Anda. Balas *1* untuk Hadir atau *2* untuk Tidak Hadir. 🙏',
+				'Maaf, kami tidak memahami balasan Anda. Silakan balas *1* untuk Hadir atau *2* untuk Tidak Hadir.',
 		});
 	}
 
@@ -169,7 +169,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		weddingId: invitation.weddingId,
 		type: 'rsvp_received',
 		title: 'RSVP Baru Diterima',
-		body: `${guest.name} telah RSVP: ${rsvpStatus === 'attending' ? '✅ Hadir' : '❌ Tidak Hadir'}`,
+		body: `${guest.name} telah RSVP: ${rsvpStatus === 'attending' ? 'Hadir' : 'Tidak Hadir'}`,
 		channel: 'in_app',
 		isRead: false,
 		relatedEntityType: 'rsvp',
@@ -178,8 +178,8 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const confirmText =
 		rsvpStatus === 'attending'
-			? `Terima kasih ${guest.name}! Kehadiran Anda telah kami catat. Sampai jumpa di hari bahagia kami! 🎊`
-			: `Terima kasih ${guest.name}! Kami sangat menghargai kabar dari Anda. Semoga kita bisa bertemu di lain kesempatan. 🙏`;
+			? `Terima kasih ${guest.name}. Kehadiran Anda telah tercatat dengan baik. Sampai jumpa di hari bahagia kami.`
+			: `Terima kasih ${guest.name}. Kami sangat menghargai konfirmasi dari Anda. Semoga kita dapat bersilaturahmi di lain kesempatan.`;
 
 	return ok({
 		status: 'rsvp_updated',

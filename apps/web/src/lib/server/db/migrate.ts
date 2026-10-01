@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/mysql2';
 import mysql from 'mysql2/promise';
 
 async function main() {
-	console.log('🔄 Running migrations...');
+	console.log('[db:migrate] Running migrations...');
 
 	const connection = await mysql.createConnection({
 		host: process.env.DB_HOST ?? 'localhost',
@@ -19,10 +19,10 @@ async function main() {
 	await migrate(db, { migrationsFolder: './drizzle' });
 
 	await connection.end();
-	console.log('✅ Migrations complete.');
+	console.log('[db:migrate] Migrations complete.');
 }
 
 main().catch((err) => {
-	console.error('❌ Migration failed:', err);
+	console.error('[db:migrate] Migration failed:', err);
 	process.exit(1);
 });

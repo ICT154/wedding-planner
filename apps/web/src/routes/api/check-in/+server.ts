@@ -153,6 +153,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		status: 'checked_in',
 		guestGroup: { name: group?.groupName ?? 'Tamu', attendeesCount },
 		checkedInAt: now.toISOString(),
-		message: `Check-in berhasil! Selamat datang, ${group?.groupName ?? 'Tamu'} 🎉`,
+		message: `Check-in berhasil. Selamat datang, ${group?.groupName ?? 'Tamu'}.`,
 	});
 };

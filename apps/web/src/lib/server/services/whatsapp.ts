@@ -135,16 +135,16 @@ export class WhatsAppClient {
 
 		return (
 			`Kepada Yth. *${params.guestName}*,\n\n` +
-			`Dengan penuh rasa syukur, kami mengundang Anda untuk hadir dan memberikan doa restu pada pernikahan kami:\n\n` +
-			`💍 *${couple}*\n` +
-			`📅 *${dateStr}*\n` +
-			(params.venueCity ? `📍 *${params.venueCity}*\n\n` : '\n') +
-			`Mohon konfirmasi kehadiran Anda melalui tautan berikut:\n` +
-			`🔗 ${rsvpUrl}\n\n` +
-			`Atau balas pesan ini secara langsung:\n` +
-			`Ketik *1* untuk Hadir\n` +
-			`Ketik *2* untuk Tidak Hadir\n\n` +
-			`Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Anda berkenan hadir. Terima kasih! 🙏`
+			`Dengan penuh rasa hormat dan syukur, kami mengundang Bapak/Ibu/Saudara/i untuk hadir dan memberikan doa restu pada pernikahan kami:\n\n` +
+			`*${couple}*\n` +
+			`Tanggal: *${dateStr}*\n` +
+			(params.venueCity ? `Lokasi: *${params.venueCity}*\n\n` : '\n') +
+			`Konfirmasi kehadiran Anda melalui tautan resmi:\n` +
+			`${rsvpUrl}\n\n` +
+			`Atau balas langsung pesan ini:\n` +
+			`Ketik *1* untuk Konfirmasi Hadir\n` +
+			`Ketik *2* untuk Konfirmasi Tidak Hadir\n\n` +
+			`Kehadiran dan doa restu Anda merupakan kehormatan besar bagi kami. Terima kasih.`
 		);
 	}
 
@@ -163,11 +163,11 @@ export class WhatsAppClient {
 		const rsvpUrl = `${APP_URL}/rsvp/${params.invitationCode}`;
 
 		return (
-			`Halo *${params.guestName}*,\n\n` +
-			`Pengingat ramah untuk konfirmasi kehadiran Anda pada pernikahan *${couple}* yang akan diselenggarakan pada *${dateStr}*.\n\n` +
-			`Mohon konfirmasi via link:\n` +
-			`🔗 ${rsvpUrl}\n\n` +
-			`Atau cukup balas: *1* (Hadir) atau *2* (Tidak Hadir). Terima kasih! ✨`
+			`Yth. *${params.guestName}*,\n\n` +
+			`Pengingat konfirmasi kehadiran untuk pernikahan *${couple}* yang akan diselenggarakan pada *${dateStr}*.\n\n` +
+			`Mohon berkenan mengisi konfirmasi kehadiran melalui tautan berikut:\n` +
+			`${rsvpUrl}\n\n` +
+			`Atau balas pesan ini: Ketik *1* (Hadir) atau *2* (Tidak Hadir). Terima kasih.`
 		);
 	}
 }

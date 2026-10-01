@@ -1,90 +1,131 @@
 <script lang="ts">
-	let email = $state('');
-	let password = $state('');
-	let errorMsg = $state('');
-	let loading = $state(false);
+  import { Heart, Lock, Mail, AlertCircle, ArrowRight } from "lucide-svelte";
 
-	async function handleLogin(e: SubmitEvent) {
-		e.preventDefault();
-		errorMsg = '';
-		loading = true;
+  let email = $state("");
+  let password = $state("");
+  let errorMsg = $state("");
+  let loading = $state(false);
 
-		try {
-			const res = await fetch('/api/auth/login', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ email, password }),
-			});
+  async function handleLogin(e: SubmitEvent) {
+    e.preventDefault();
+    errorMsg = "";
+    loading = true;
 
-			const data = await res.json();
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
 
-			if (!res.ok) {
-				errorMsg = data.error?.message || 'Login gagal. Periksa kembali email dan password.';
-				return;
-			}
+      const data = await res.json();
 
-			window.location.href = '/dashboard';
-		} catch (err: any) {
-			errorMsg = 'Terjadi kesalahan koneksi ke server.';
-		} finally {
-			loading = false;
-		}
-	}
+      if (!res.ok) {
+        errorMsg =
+          data.error?.message ||
+          "Login gagal. Periksa kembali email dan password.";
+        return;
+      }
+
+      window.location.href = "/dashboard";
+    } catch (err: any) {
+      errorMsg = "Terjadi kesalahan koneksi ke server.";
+    } finally {
+      loading = false;
+    }
+  }
 </script>
 
 <div class="min-h-[80vh] flex flex-col justify-center items-center px-4">
-	<div class="max-w-md w-full bg-white rounded-2xl shadow-sm border border-[#ede6dd] p-8">
-		<div class="text-center mb-8">
-			<span class="text-4xl">💍</span>
-			<h1 class="text-2xl font-bold text-[#2d2a26] mt-2">Wedding Planner</h1>
-			<p class="text-sm text-[#7a7267] mt-1">Masuk untuk mengelola persiapan pernikahan Anda</p>
-		</div>
+  <div
+    class="max-w-md w-full bg-white rounded-xl shadow-xs border border-stone-200 p-8"
+  >
+    <div class="text-center mb-8">
+      <div
+        class="w-10 h-10 rounded-xl bg-stone-900 text-stone-100 mx-auto flex items-center justify-center mb-3"
+      >
+        <Heart class="w-5 h-5 text-[#c29b38]" />
+      </div>
+      <h1 class="text-xl font-bold tracking-tight text-stone-900">
+        Masuk ke Planner
+      </h1>
+      <p class="text-xs text-stone-500 mt-1">
+        Platform terstruktur manajemen persiapan pernikahan Anda
+      </p>
+    </div>
 
-		{#if errorMsg}
-			<div class="mb-5 p-3 rounded-lg bg-[#fdf2f0] border border-[#f5c6cb] text-[#9c3826] text-xs">
-				⚠️ {errorMsg}
-			</div>
-		{/if}
+    {#if errorMsg}
+      <div
+        class="mb-5 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2"
+      >
+        <AlertCircle class="w-4 h-4 shrink-0 text-rose-600" />
+        <span>{errorMsg}</span>
+      </div>
+    {/if}
 
-		<form onsubmit={handleLogin} class="space-y-4">
-			<div>
-				<label for="email" class="block text-xs font-semibold text-[#4a453f] mb-1">Email</label>
-				<input
-					id="email"
-					type="email"
-					bind:value={email}
-					required
-					placeholder="nama@email.com"
-					class="w-full px-3 py-2 text-sm rounded-lg border border-[#d6cec3] focus:outline-none focus:ring-2 focus:ring-[#c29b38] focus:border-transparent bg-[#faf8f5]"
-				/>
-			</div>
+    <form onsubmit={handleLogin} class="space-y-4">
+      <div>
+        <label
+          for="email"
+          class="block text-xs font-medium text-stone-700 mb-1.5"
+          >Alamat Email</label
+        >
+        <div class="relative">
+          <Mail
+            class="w-4 h-4 text-stone-400 absolute left-3 top-2.5 pointer-events-none"
+          />
+          <input
+            id="email"
+            type="email"
+            bind:value={email}
+            required
+            placeholder="nama@email.com"
+            class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-stone-900 focus:border-transparent bg-stone-50/50"
+          />
+        </div>
+      </div>
 
-			<div>
-				<label for="password" class="block text-xs font-semibold text-[#4a453f] mb-1">Password</label>
-				<input
-					id="password"
-					type="password"
-					bind:value={password}
-					required
-					placeholder="Minimal 8 karakter"
-					class="w-full px-3 py-2 text-sm rounded-lg border border-[#d6cec3] focus:outline-none focus:ring-2 focus:ring-[#c29b38] focus:border-transparent bg-[#faf8f5]"
-				/>
-			</div>
+      <div>
+        <label
+          for="password"
+          class="block text-xs font-medium text-stone-700 mb-1.5"
+          >Kata Sandi</label
+        >
+        <div class="relative">
+          <Lock
+            class="w-4 h-4 text-stone-400 absolute left-3 top-2.5 pointer-events-none"
+          />
+          <input
+            id="password"
+            type="password"
+            bind:value={password}
+            required
+            placeholder="Minimal 8 karakter"
+            class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-stone-900 focus:border-transparent bg-stone-50/50"
+          />
+        </div>
+      </div>
 
-			<button
-				type="submit"
-				disabled={loading}
-				class="w-full py-2.5 px-4 bg-[#c29b38] hover:bg-[#a88229] text-white text-sm font-semibold rounded-lg shadow-xs transition-colors disabled:opacity-50 cursor-pointer mt-2"
-			>
-				{loading ? 'Memproses...' : 'Masuk ke Planner'}
-			</button>
-		</form>
+      <button
+        type="submit"
+        disabled={loading}
+        class="w-full py-2.5 px-4 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors disabled:opacity-50 cursor-pointer mt-2 inline-flex items-center justify-center gap-1.5"
+      >
+        <span>{loading ? "Memproses..." : "Masuk ke Aplikasi"}</span>
+        {#if !loading}
+          <ArrowRight class="w-3.5 h-3.5" />
+        {/if}
+      </button>
+    </form>
 
-		<div class="mt-6 text-center text-xs text-[#7a7267]">
-			Belum memiliki akun?
-			<a href="/register" class="text-[#c29b38] font-semibold hover:underline ml-1">
-				Daftar sebagai Pengantin
-			</a>
-		</div>
-	</div>
+    <div class="mt-6 text-center text-xs text-stone-500">
+      Belum memiliki akun?
+      <a
+        href="/register"
+        class="text-stone-900 font-semibold hover:underline ml-1"
+      >
+        Daftar sebagai Pengantin
+      </a>
+    </div>
+  </div>
 </div>

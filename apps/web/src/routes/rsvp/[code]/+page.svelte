@@ -1,161 +1,285 @@
 <script lang="ts">
-	import { formatDateId } from '@wedding/shared-utils';
-	import QRCode from 'qrcode';
-	import { onMount } from 'svelte';
+  import { formatDateId } from "@wedding/shared-utils";
+  import QRCode from "qrcode";
+  import { onMount } from "svelte";
+  import {
+    Heart,
+    CheckCircle2,
+    XCircle,
+    QrCode,
+    Calendar,
+    MapPin,
+    Users,
+    Loader2,
+    Sparkles,
+  } from "lucide-svelte";
 
-	let { data } = $props();
-	const inv = $derived(data.invitationData);
+  let { data } = $props();
+  const inv = $derived(data.invitationData);
 
-	let selectedStatus: 'attending' | 'not_attending' = $state('attending');
-	let attendeesCount = $state(1);
-	let isSubmitting = $state(false);
-	let feedbackMessage = $state('');
-	let qrDataUrl = $state('');
-	let currentRsvp = $state<any>(null);
+  let selectedStatus: "attending" | "not_attending" = $state("attending");
+  let attendeesCount = $state(1);
+  let isSubmitting = $state(false);
+  let feedbackMessage = $state("");
+  let qrDataUrl = $state("");
+  let currentRsvp = $state<any>(null);
 
-	$effect(() => {
-		if (inv) {
-			currentRsvp = inv.rsvp;
-			if (inv.rsvp) {
-				selectedStatus = inv.rsvp.status === 'not_attending' ? 'not_attending' : 'attending';
-				attendeesCount = inv.rsvp.attendeesCount || 1;
-			}
-		}
-	});
+  $effect(() => {
+    if (inv) {
+      currentRsvp = inv.rsvp;
+      if (inv.rsvp) {
+        selectedStatus =
+          inv.rsvp.status === "not_attending" ? "not_attending" : "attending";
+        attendeesCount = inv.rsvp.attendeesCount || 1;
+      }
+    }
+  });
 
-	onMount(async () => {
-		if (inv?.qrToken) {
-			qrDataUrl = await QRCode.toDataURL(inv.qrToken, { width: 280, margin: 2 });
-		}
-	});
+  onMount(async () => {
+    if (inv?.qrToken) {
+      qrDataUrl = await QRCode.toDataURL(inv.qrToken, {
+        width: 280,
+        margin: 2,
+      });
+    }
+  });
 
-	async function handleSubmitRsvp(e: SubmitEvent) {
-		e.preventDefault();
-		isSubmitting = true;
-		feedbackMessage = '';
+  async function handleSubmitRsvp(e: SubmitEvent) {
+    e.preventDefault();
+    isSubmitting = true;
+    feedbackMessage = "";
 
-		try {
-			const res = await fetch(`/api/invitations/${data.code}/rsvp`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					status: selectedStatus,
-					attendeesCount,
-				}),
-			});
+    try {
+      const res = await fetch(`/api/invitations/${data.code}/rsvp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: selectedStatus,
+          attendeesCount,
+        }),
+      });
 
-			const json = await res.json();
-			if (res.ok) {
-				currentRsvp = { status: selectedStatus, attendeesCount };
-				feedbackMessage = json.data?.message || 'Konfirmasi kehadiran berhasil dicatat!';
-				if (inv?.qrToken && selectedStatus === 'attending') {
-					qrDataUrl = await QRCode.toDataURL(inv.qrToken, { width: 280, margin: 2 });
-				}
-			} else {
-				feedbackMessage = json.error?.message || 'Gagal menyimpan konfirmasi.';
-			}
-		} finally {
-			isSubmitting = false;
-		}
-	}
+      const json = await res.json();
+      if (res.ok) {
+        currentRsvp = { status: selectedStatus, attendeesCount };
+        feedbackMessage =
+          json.data?.message || "Konfirmasi kehadiran berhasil dicatat.";
+        if (inv?.qrToken && selectedStatus === "attending") {
+          qrDataUrl = await QRCode.toDataURL(inv.qrToken, {
+            width: 280,
+            margin: 2,
+          });
+        }
+      } else {
+        feedbackMessage = json.error?.message || "Gagal menyimpan konfirmasi.";
+      }
+    } finally {
+      isSubmitting = false;
+    }
+  }
 </script>
 
-<div class="min-h-screen py-8 px-4 flex flex-col items-center justify-center">
-	<div class="max-w-md w-full bg-white rounded-3xl shadow-md border border-[#ede6dd] p-8 text-center space-y-6">
-		<!-- Header Ceremony Icon & Names -->
-		<div class="space-y-2">
-			<span class="text-5xl block animate-bounce">💍</span>
-			<span class="text-[11px] font-bold tracking-widest uppercase text-[#c29b38]">Undangan Pernikahan</span>
-			<h1 class="text-2xl font-black text-[#2d2a26]">
-				{inv.wedding?.groomName || 'Groom'} & {inv.wedding?.brideName || 'Bride'}
-			</h1>
-			<p class="text-xs text-[#7a7267]">
-				{formatDateId(inv.wedding?.weddingDate)}
-				{#if inv.wedding?.venueCity} &bull; {inv.wedding.venueCity}{/if}
-			</p>
-		</div>
+<svelte:head>
+  <title
+    >Undangan Pernikahan — {inv.wedding?.groomName || "Groom"} & {inv.wedding
+      ?.brideName || "Bride"}</title
+  >
+</svelte:head>
 
-		<!-- Addressed to Card -->
-		<div class="bg-[#faf8f5] p-4 rounded-2xl border border-[#ede6dd] space-y-1">
-			<span class="text-[10px] text-[#8a8175] uppercase font-bold tracking-wider">Kepada Yth.</span>
-			<h2 class="text-base font-extrabold text-[#2d2a26]">{inv.group?.name}</h2>
-			{#if inv.guests && inv.guests.length > 0}
-				<p class="text-xs text-[#7a7267]">
-					{inv.guests.map((g: any) => g.name).join(', ')}
-				</p>
-			{/if}
-		</div>
+<div
+  class="min-h-screen bg-[#fcfbf9] py-12 px-4 flex flex-col items-center justify-center font-sans antialiased text-stone-900"
+>
+  <div
+    class="max-w-md w-full bg-white rounded-2xl shadow-xs border border-stone-200/90 p-8 space-y-6"
+  >
+    <!-- Header Emblem & Names -->
+    <div class="text-center space-y-2 border-b border-stone-100 pb-6">
+      <div
+        class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-amber-50 text-amber-700 mb-2 border border-amber-200/60"
+      >
+        <Heart size={20} class="stroke-[1.75]" />
+      </div>
+      <div
+        class="text-[10px] font-semibold tracking-widest uppercase text-stone-500"
+      >
+        Undangan Pernikahan
+      </div>
+      <h1 class="text-2xl font-serif font-bold text-stone-900 tracking-tight">
+        {inv.wedding?.groomName || "Groom"} & {inv.wedding?.brideName ||
+          "Bride"}
+      </h1>
+      <div
+        class="flex items-center justify-center gap-3 text-xs text-stone-500 pt-1"
+      >
+        <span class="inline-flex items-center gap-1">
+          <Calendar size={13} class="text-stone-400 stroke-[1.75]" />
+          {formatDateId(inv.wedding?.weddingDate)}
+        </span>
+        {#if inv.wedding?.venueCity}
+          <span class="text-stone-300">&bull;</span>
+          <span class="inline-flex items-center gap-1">
+            <MapPin size={13} class="text-stone-400 stroke-[1.75]" />
+            {inv.wedding.venueCity}
+          </span>
+        {/if}
+      </div>
+    </div>
 
-		<!-- Feedback alert -->
-		{#if feedbackMessage}
-			<div class="p-3 bg-[#e8f5e9] border border-[#a5d6a7] text-[#1b5e20] text-xs font-semibold rounded-xl">
-				{feedbackMessage}
-			</div>
-		{/if}
+    <!-- Recipient Card -->
+    <div
+      class="bg-stone-50/70 p-4 rounded-xl border border-stone-200/60 space-y-1"
+    >
+      <div
+        class="text-[10px] text-stone-500 uppercase font-semibold tracking-wider"
+      >
+        Kepada Yth.
+      </div>
+      <div class="text-base font-semibold text-stone-900">
+        {inv.group?.name}
+      </div>
+      {#if inv.guests && inv.guests.length > 0}
+        <div class="text-xs text-stone-600 flex items-center gap-1.5 pt-0.5">
+          <Users size={12} class="text-stone-400 stroke-[1.75]" />
+          <span>{inv.guests.map((g: any) => g.name).join(", ")}</span>
+        </div>
+      {/if}
+    </div>
 
-		<!-- RSVP Form -->
-		<form onsubmit={handleSubmitRsvp} class="space-y-4 text-left">
-			<span class="block text-xs font-bold text-[#2d2a26] text-center">Konfirmasi Kehadiran Anda</span>
+    <!-- Feedback alert -->
+    {#if feedbackMessage}
+      <div
+        class="p-3.5 bg-emerald-50/80 border border-emerald-200/70 text-emerald-800 text-xs font-medium rounded-xl flex items-center gap-2"
+      >
+        <CheckCircle2
+          size={16}
+          class="text-emerald-600 shrink-0 stroke-[1.75]"
+        />
+        <span>{feedbackMessage}</span>
+      </div>
+    {/if}
 
-			<div class="grid grid-cols-2 gap-3">
-				<label
-					class="p-3.5 border-2 rounded-xl text-center cursor-pointer transition-colors {selectedStatus === 'attending'
-						? 'border-[#2e7d32] bg-[#f1f8f3] text-[#1b5e20] font-bold'
-						: 'border-[#ede6dd] text-[#7a7267]'}"
-				>
-					<input type="radio" name="rsvpStatus" value="attending" bind:group={selectedStatus} class="sr-only" />
-					<span class="block text-xl mb-1">🎉</span>
-					<span class="text-xs">Saya / Kami Hadir</span>
-				</label>
+    <!-- RSVP Form -->
+    <form onsubmit={handleSubmitRsvp} class="space-y-4">
+      <div class="block text-xs font-semibold text-stone-700">
+        Konfirmasi Kehadiran
+      </div>
 
-				<label
-					class="p-3.5 border-2 rounded-xl text-center cursor-pointer transition-colors {selectedStatus === 'not_attending'
-						? 'border-[#c62828] bg-[#fdf2f0] text-[#c62828] font-bold'
-						: 'border-[#ede6dd] text-[#7a7267]'}"
-				>
-					<input type="radio" name="rsvpStatus" value="not_attending" bind:group={selectedStatus} class="sr-only" />
-					<span class="block text-xl mb-1">🙏</span>
-					<span class="text-xs">Maaf, Tidak Bisa</span>
-				</label>
-			</div>
+      <div class="grid grid-cols-2 gap-3">
+        <label
+          class="p-4 rounded-xl border cursor-pointer transition-all text-left flex flex-col justify-between {selectedStatus ===
+          'attending'
+            ? 'border-emerald-600 bg-emerald-50/40 text-emerald-950 ring-1 ring-emerald-600/30'
+            : 'border-stone-200 bg-white hover:bg-stone-50/60 text-stone-700'}"
+        >
+          <input
+            type="radio"
+            name="rsvpStatus"
+            value="attending"
+            bind:group={selectedStatus}
+            class="sr-only"
+          />
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold">Hadir</span>
+            <CheckCircle2
+              size={16}
+              class="{selectedStatus === 'attending'
+                ? 'text-emerald-600'
+                : 'text-stone-400'} stroke-[1.75]"
+            />
+          </div>
+          <span class="text-[11px] text-stone-500 leading-tight"
+            >Saya / Kami dapat menghadiri acara</span
+          >
+        </label>
 
-			{#if selectedStatus === 'attending'}
-				<div>
-					<label for="attCount" class="block text-xs font-semibold text-[#4a453f] mb-1">
-						Jumlah Orang yang Hadir
-					</label>
-					<input
-						id="attCount"
-						type="number"
-						bind:value={attendeesCount}
-						min="1"
-						max="10"
-						required
-						class="w-full px-3 py-2 text-sm rounded-lg border border-[#d6cec3] bg-[#faf8f5]"
-					/>
-				</div>
-			{/if}
+        <label
+          class="p-4 rounded-xl border cursor-pointer transition-all text-left flex flex-col justify-between {selectedStatus ===
+          'not_attending'
+            ? 'border-rose-600 bg-rose-50/40 text-rose-950 ring-1 ring-rose-600/30'
+            : 'border-stone-200 bg-white hover:bg-stone-50/60 text-stone-700'}"
+        >
+          <input
+            type="radio"
+            name="rsvpStatus"
+            value="not_attending"
+            bind:group={selectedStatus}
+            class="sr-only"
+          />
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold">Tidak Hadir</span>
+            <XCircle
+              size={16}
+              class="{selectedStatus === 'not_attending'
+                ? 'text-rose-600'
+                : 'text-stone-400'} stroke-[1.75]"
+            />
+          </div>
+          <span class="text-[11px] text-stone-500 leading-tight"
+            >Maaf, belum dapat menghadiri acara</span
+          >
+        </label>
+      </div>
 
-			<button
-				type="submit"
-				disabled={isSubmitting}
-				class="w-full py-3 bg-[#c29b38] hover:bg-[#a88229] text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer mt-2 disabled:opacity-50"
-			>
-				{isSubmitting ? 'Menyimpan...' : 'Kirim Konfirmasi Kehadiran ✨'}
-			</button>
-		</form>
+      {#if selectedStatus === "attending"}
+        <div class="pt-1">
+          <label
+            for="attCount"
+            class="block text-xs font-medium text-stone-700 mb-1.5"
+          >
+            Jumlah Tamu yang Hadir
+          </label>
+          <div class="relative">
+            <input
+              id="attCount"
+              type="number"
+              bind:value={attendeesCount}
+              min="1"
+              max="10"
+              required
+              class="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-stone-900"
+            />
+            <span
+              class="absolute right-3 top-2.5 text-xs text-stone-500 font-medium"
+              >Orang</span
+            >
+          </div>
+        </div>
+      {/if}
 
-		<!-- QR Pass if Attending -->
-		{#if currentRsvp?.status === 'attending' && qrDataUrl}
-			<div class="pt-4 border-t border-[#ede6dd] space-y-2">
-				<span class="text-xs font-bold text-[#2d2a26]">Tiket QR Code Masuk Anda</span>
-				<div class="bg-white p-3 border border-[#ede6dd] rounded-2xl flex justify-center">
-					<img src={qrDataUrl} alt="QR Pass Masuk" class="w-44 h-44" />
-				</div>
-				<p class="text-[11px] text-[#8a8175]">
-					Simpan atau screenshot QR Code ini untuk ditunjukkan kepada resepsionis saat check-in di lokasi pernikahan.
-				</p>
-			</div>
-		{/if}
-	</div>
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        class="w-full py-2.5 px-4 bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs rounded-xl shadow-xs transition-colors cursor-pointer mt-3 disabled:opacity-50 inline-flex items-center justify-center gap-2"
+      >
+        {#if isSubmitting}
+          <Loader2 size={14} class="animate-spin" />
+          <span>Menyimpan...</span>
+        {:else}
+          <CheckCircle2 size={14} class="stroke-[1.75]" />
+          <span>Kirim Konfirmasi Kehadiran</span>
+        {/if}
+      </button>
+    </form>
+
+    <!-- QR Pass if Attending -->
+    {#if currentRsvp?.status === "attending" && qrDataUrl}
+      <div class="pt-5 border-t border-stone-200/80 space-y-3 text-center">
+        <div
+          class="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-800"
+        >
+          <QrCode size={14} class="stroke-[1.75] text-stone-600" />
+          <span>Tiket Masuk Tamu (QR Code)</span>
+        </div>
+        <div
+          class="bg-white p-4 border border-stone-200 rounded-xl inline-block shadow-2xs"
+        >
+          <img src={qrDataUrl} alt="QR Code Tamu" class="w-44 h-44 mx-auto" />
+        </div>
+        <p class="text-[11px] text-stone-500 max-w-xs mx-auto leading-relaxed">
+          Tunjukkan QR Code ini kepada panitia resepsionis pada saat kedatangan
+          di lokasi acara untuk proses check-in.
+        </p>
+      </div>
+    {/if}
+  </div>
 </div>
