@@ -22,6 +22,7 @@
   import Info from "lucide-svelte/icons/info";
   import ArrowUpRight from "lucide-svelte/icons/arrow-up-right";
   import ArrowDownRight from "lucide-svelte/icons/arrow-down-right";
+  import ShieldCheck from "lucide-svelte/icons/shield-check";
   import X from "lucide-svelte/icons/x";
 
   let { data } = $props();
@@ -149,7 +150,17 @@
   // Derived: Asset Portfolio Distribution
   const portfolio = $derived.by(() => {
     if (!goalData?.transactions) {
-      return { total: 0, items: [] };
+      return {
+        total: 0,
+        items: [],
+        liquidTotal: 0,
+        liquidPercentage: 0,
+        investmentTotal: 0,
+        investmentPercentage: 0,
+        activeCount: 0,
+        targetPercent: 0,
+        remainingTarget: 0,
+      };
     }
     const balances: Record<string, number> = {
       bank: 0,
@@ -175,64 +186,92 @@
       0,
     );
 
+    const liquidTotal = (balances.bank || 0) + (balances.cash || 0) + (balances.deposit || 0);
+    const investmentTotal = (balances.gold || 0) + (balances.mutual_fund || 0) + (balances.other || 0);
+    const liquidPercentage = total > 0 ? (liquidTotal / total) * 100 : 0;
+    const investmentPercentage = total > 0 ? (investmentTotal / total) * 100 : 0;
+
+    const activeCount = Object.values(balances).filter((v) => v > 0).length;
+    const target = goalData?.goal?.savingsTarget || 0;
+    const targetPercent = target > 0 ? Math.min(100, Math.round((total / target) * 100)) : 0;
+    const remainingTarget = Math.max(0, target - total);
+
     const meta: Record<
       string,
-      { label: string; color: string; bg: string; border: string }
+      { label: string; shortDesc: string; color: string; bg: string; border: string; barBg: string }
     > = {
       bank: {
         label: "Rekening Bank",
-        color: "text-stone-800",
+        shortDesc: "Kas Likuid",
+        color: "text-stone-200",
         bg: "bg-stone-800",
-        border: "border-stone-800",
+        border: "border-stone-700",
+        barBg: "bg-stone-400",
+      },
+      mutual_fund: {
+        label: "Reksadana (RDPU)",
+        shortDesc: "Pasar Uang Stabil",
+        color: "text-emerald-400",
+        bg: "bg-emerald-950/40",
+        border: "border-emerald-800/60",
+        barBg: "bg-emerald-400",
       },
       gold: {
         label: "Emas Batangan",
-        color: "text-amber-600",
-        bg: "bg-amber-500",
-        border: "border-amber-400",
-      },
-      mutual_fund: {
-        label: "Reksadana (RDPU/RDPT)",
-        color: "text-emerald-700",
-        bg: "bg-emerald-600",
-        border: "border-emerald-500",
+        shortDesc: "Lindung Nilai",
+        color: "text-amber-400",
+        bg: "bg-amber-950/40",
+        border: "border-amber-800/60",
+        barBg: "bg-amber-400",
       },
       deposit: {
-        label: "Deposito Berjangka",
-        color: "text-sky-700",
-        bg: "bg-sky-500",
-        border: "border-sky-400",
+        label: "Deposito",
+        shortDesc: "Bunga Berjangka",
+        color: "text-sky-400",
+        bg: "bg-sky-950/40",
+        border: "border-sky-800/60",
+        barBg: "bg-sky-400",
       },
       cash: {
-        label: "Uang Kas / Tunai",
-        color: "text-violet-700",
-        bg: "bg-violet-500",
-        border: "border-violet-400",
+        label: "Kas / Tunai",
+        shortDesc: "Uang Kas Fisik",
+        color: "text-violet-400",
+        bg: "bg-violet-950/40",
+        border: "border-violet-800/60",
+        barBg: "bg-violet-400",
       },
       other: {
         label: "Lainnya",
-        color: "text-stone-500",
-        bg: "bg-stone-400",
-        border: "border-stone-300",
+        shortDesc: "Aset Lain",
+        color: "text-stone-400",
+        bg: "bg-stone-900",
+        border: "border-stone-800",
+        barBg: "bg-stone-500",
       },
     };
 
-    const items = Object.entries(balances)
-      .map(([key, val]) => {
-        const safeVal = Math.max(0, val);
-        const pct = total > 0 ? (safeVal / total) * 100 : 0;
-        return {
-          key,
-          amount: safeVal,
-          percentage: pct,
-          ...meta[key],
-        };
-      })
-      .filter(
-        (i) => i.amount > 0 || ["bank", "gold", "mutual_fund"].includes(i.key),
-      );
+    const items = ["bank", "mutual_fund", "gold", "deposit", "cash"].map((key) => {
+      const safeVal = Math.max(0, balances[key] || 0);
+      const pct = total > 0 ? (safeVal / total) * 100 : 0;
+      return {
+        key,
+        amount: safeVal,
+        percentage: pct,
+        ...meta[key],
+      };
+    });
 
-    return { total, items };
+    return {
+      total,
+      items,
+      liquidTotal,
+      liquidPercentage,
+      investmentTotal,
+      investmentPercentage,
+      activeCount,
+      targetPercent,
+      remainingTarget,
+    };
   });
 
   // Derived: Projection Line Chart Coordinates and Points
@@ -953,7 +992,233 @@
       {/if}
     </div>
 
-    <!-- 2. METRIC KPI CARDS -->
+    <!-- 2. HIGHLIGHT CARD: TOTAL NILAI KESELURUHAN DARI SEMUA INSTRUMEN -->
+    <div
+      class="relative overflow-hidden bg-gradient-to-br from-stone-900 via-stone-900 to-stone-950 text-white rounded-2xl border border-stone-800 shadow-md p-6 sm:p-7 space-y-6"
+    >
+      <!-- Decorative background blur -->
+      <div
+        class="absolute -right-20 -top-20 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"
+      ></div>
+      <div
+        class="absolute -left-20 -bottom-20 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"
+      ></div>
+
+      <!-- Top Header Row -->
+      <div
+        class="relative flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-stone-800/80 pb-5"
+      >
+        <div class="flex items-center gap-3">
+          <div
+            class="w-10 h-10 rounded-xl bg-stone-800/90 border border-stone-700/80 flex items-center justify-center text-amber-400 shrink-0 shadow-inner"
+          >
+            <ShieldCheck class="w-5 h-5 text-amber-400" />
+          </div>
+          <div>
+            <div
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-stone-800 border border-stone-700 text-[10px] font-semibold text-stone-300 uppercase tracking-wider"
+            >
+              Konsolidasi Multi-Instrumen
+            </div>
+            <h2
+              class="text-lg sm:text-xl font-bold tracking-tight text-white mt-1"
+            >
+              Total Nilai Keseluruhan Portofolio Tabungan
+            </h2>
+            <p class="text-xs text-stone-400 mt-0.5">
+              Konsolidasi saldo nyata yang terkumpul dari seluruh instrumen (Bank, Emas, Reksadana, Deposito & Kas)
+            </p>
+          </div>
+        </div>
+
+        <div
+          class="flex items-center gap-3 self-stretch sm:self-auto justify-between sm:justify-end"
+        >
+          <div class="text-left sm:text-right">
+            <span class="text-[11px] text-stone-400 block font-medium"
+              >Status Portofolio</span
+            >
+            <span
+              class="text-xs font-semibold text-emerald-400 inline-flex items-center gap-1.5"
+            >
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"
+              ></span>
+              {portfolio.activeCount} Instrumen Aktif
+            </span>
+          </div>
+
+          <button
+            onclick={() => {
+              txTarget = 0;
+              txActual = 500000;
+              txDepositType = "investment_gain";
+              txInstrument = "gold";
+              txNotes = "Penyesuaian kenaikan harga pasar emas Antam";
+              txMonth = new Date().toISOString().split("T")[0];
+              txErrorMsg = "";
+              showTxModal = true;
+            }}
+            class="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-semibold rounded-lg border border-stone-700/80 transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+          >
+            <Sparkles class="w-3.5 h-3.5 text-amber-400" />
+            <span>Update Nilai Pasar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Balance & Hero Metrics -->
+      <div
+        class="relative grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
+      >
+        <!-- Big Number Left (7 cols) -->
+        <div class="lg:col-span-7 space-y-3">
+          <div
+            class="text-xs font-medium text-stone-400 uppercase tracking-wider flex items-center gap-2"
+          >
+            <span>Total Saldo Bersih Seluruh Aset</span>
+            <span
+              class="px-2 py-0.5 rounded text-[10px] bg-stone-800 text-stone-300 font-mono"
+              >Net Worth</span
+            >
+          </div>
+          <div
+            class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white tabular-nums"
+          >
+            {formatRupiah(portfolio.total)}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <span
+              class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-bold tabular-nums"
+            >
+              {portfolio.targetPercent}% dari Target Total
+            </span>
+            <span class="text-xs text-stone-400 font-medium">
+              Target: <strong class="text-stone-200"
+                >{formatRupiah(calc.savingsTarget)}</strong
+              >
+            </span>
+            <span class="text-xs text-stone-600">•</span>
+            <span class="text-xs text-stone-400 font-medium">
+              Sisa Kebutuhan: <strong class="text-amber-300"
+                >{formatRupiah(portfolio.remainingTarget)}</strong
+              >
+            </span>
+          </div>
+        </div>
+
+        <!-- Two Pillars Right (5 cols): Likuid vs Bertumbuh -->
+        <div class="lg:col-span-5 grid grid-cols-2 gap-3">
+          <!-- Pillar 1: Kas Likuid -->
+          <div
+            class="bg-stone-800/80 rounded-xl p-3.5 border border-stone-700/60 space-y-1"
+          >
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-stone-400 font-medium">Kas Likuid</span>
+              <span class="text-[11px] font-bold text-stone-300 tabular-nums">
+                {Math.round(portfolio.liquidPercentage)}%
+              </span>
+            </div>
+            <div class="text-base font-bold text-white tabular-nums">
+              {formatRupiah(portfolio.liquidTotal)}
+            </div>
+            <p class="text-[10px] text-stone-400 leading-tight">
+              Bank, Deposito & Tunai (Siap bayar DP / vendor kapan saja)
+            </p>
+          </div>
+
+          <!-- Pillar 2: Aset Bertumbuh -->
+          <div
+            class="bg-stone-800/80 rounded-xl p-3.5 border border-stone-700/60 space-y-1"
+          >
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-amber-400 font-medium">Aset Bertumbuh</span>
+              <span class="text-[11px] font-bold text-amber-300 tabular-nums">
+                {Math.round(portfolio.investmentPercentage)}%
+              </span>
+            </div>
+            <div class="text-base font-bold text-amber-300 tabular-nums">
+              {formatRupiah(portfolio.investmentTotal)}
+            </div>
+            <p class="text-[10px] text-stone-400 leading-tight">
+              Reksadana & Emas (Imbal hasil stabil & proteksi inflasi)
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Segment Visual Proportional Bar -->
+      <div class="relative space-y-2">
+        <div
+          class="flex justify-between items-center text-xs text-stone-400 font-medium"
+        >
+          <span>Proporsi Alokasi Antar Instrumen</span>
+          <span class="text-[11px] text-stone-400"
+            >{portfolio.items.length} Instrumen Terdaftar</span
+          >
+        </div>
+        <div
+          class="w-full h-3 bg-stone-800 rounded-full overflow-hidden flex p-0.5 border border-stone-700/60 shadow-inner"
+        >
+          {#each portfolio.items as item}
+            {#if item.percentage > 0}
+              <div
+                class="{item.barBg} h-full rounded-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
+                style="width: {item.percentage}%"
+                title="{item.label}: {formatRupiah(item.amount)} ({Math.round(
+                  item.percentage,
+                )}%)"
+              ></div>
+            {/if}
+          {/each}
+        </div>
+      </div>
+
+      <!-- Sub-cards for Each Instrument -->
+      <div
+        class="relative grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-1"
+      >
+        {#each portfolio.items as item}
+          <div
+            class="bg-stone-800/70 rounded-xl p-3 border border-stone-700/60 hover:border-stone-600 transition-all space-y-1.5"
+          >
+            <div class="flex items-center justify-between">
+              <div
+                class="inline-flex items-center gap-1.5 text-xs font-bold text-stone-200"
+              >
+                {#if item.key === "gold"}
+                  <Coins class="w-3.5 h-3.5 text-amber-400" />
+                {:else if item.key === "mutual_fund"}
+                  <TrendingUp class="w-3.5 h-3.5 text-emerald-400" />
+                {:else if item.key === "deposit"}
+                  <Wallet class="w-3.5 h-3.5 text-sky-400" />
+                {:else if item.key === "cash"}
+                  <Wallet class="w-3.5 h-3.5 text-violet-400" />
+                {:else}
+                  <Building2 class="w-3.5 h-3.5 text-stone-300" />
+                {/if}
+                <span class="truncate">{item.label}</span>
+              </div>
+              <span class="text-[10px] font-bold text-stone-400 tabular-nums">
+                {Math.round(item.percentage)}%
+              </span>
+            </div>
+
+            <div class="text-sm font-bold text-white tabular-nums">
+              {formatRupiah(item.amount)}
+            </div>
+
+            <div
+              class="flex items-center justify-between text-[10px] text-stone-400 pt-0.5"
+            >
+              <span>{item.shortDesc}</span>
+            </div>
+          </div>
+        {/each}
+      </div>
+    </div>
+
+    <!-- 3. METRIC KPI CARDS -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
         <div class="text-[11px] text-stone-500 font-medium">
