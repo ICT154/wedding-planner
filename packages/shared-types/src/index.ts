@@ -169,6 +169,31 @@ export interface DashboardKpi {
   };
   upcomingDeadlines: UpcomingDeadline[];
   paymentReminders: PaymentReminder[];
+  financials?: {
+    totalIncome: number;
+    currentSavings: number;
+    totalGifts: number;
+    totalCashGifts: number;
+    totalTransferGifts: number;
+    physicalGiftCount: number;
+    totalExpensePaid: number;
+    totalExpenseCommitted: number;
+    netCashflow: number;
+  };
+  categoryBreakdown?: {
+    categoryId: string;
+    categoryName: string;
+    allocated: number;
+    committed: number;
+    paid: number;
+    percentage: number;
+  }[];
+  monthlyCashflow?: {
+    month: string;
+    savingsIn: number;
+    giftsIn: number;
+    expenseOut: number;
+  }[];
 }
 
 export interface UpcomingDeadline {

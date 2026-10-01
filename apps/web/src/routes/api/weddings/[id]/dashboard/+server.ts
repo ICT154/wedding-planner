@@ -12,6 +12,7 @@ import {
 	checkIns,
 	notifications,
 	payments,
+	guestGifts,
 } from '$lib/server/db/schema';
 import { eq, and, lt, gte, isNull, sql, count, sum, or } from 'drizzle-orm';
 import { ok, notFound, forbidden } from '$lib/server/utils/response';
@@ -145,6 +146,83 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		.sort((a, b) => a.daysUntilDue - b.daysUntilDue)
 		.slice(0, 5);
 
+	// ─── Financials & Gifts ──────────────────────────────────────────────────
+	const allGifts = await db.select().from(guestGifts).where(eq(guestGifts.weddingId, weddingId));
+	const totalCashGifts = allGifts
+		.filter((g) => g.giftType === 'cash')
+		.reduce((s, g) => s + Number(g.amount ?? 0), 0);
+	const totalTransferGifts = allGifts
+		.filter((g) => g.giftType === 'transfer')
+		.reduce((s, g) => s + Number(g.amount ?? 0), 0);
+	const totalGifts = totalCashGifts + totalTransferGifts;
+	const physicalGiftCount = allGifts.filter((g) => g.giftType === 'physical_gift').length;
+	const currentSavings = savingsGoal?.currentSavings ?? 0;
+	const totalIncome = currentSavings + totalGifts;
+	const netCashflow = totalIncome - paidBudget;
+
+	// ─── Category Breakdown ──────────────────────────────────────────────────
+	const allCategories = await db
+		.select()
+		.from(budgetCategories)
+		.where(eq(budgetCategories.weddingId, weddingId));
+
+	const categoryBreakdown = allCategories
+		.map((cat) => {
+			const catItems = allItems.filter((i) => i.categoryId === cat.id);
+			const allocated = catItems.reduce((s, i) => s + (i.plannedCost ?? 0), 0);
+			const committed = catItems.reduce(
+				(s, i) => s + (i.negotiatedCost ?? i.plannedCost ?? 0),
+				0
+			);
+			const paid = catItems.reduce((s, i) => s + (i.paidAmount ?? 0), 0);
+			const percentage =
+				committedBudget > 0 ? Math.round((committed / committedBudget) * 100) : 0;
+			return {
+				categoryId: cat.id,
+				categoryName: cat.name,
+				allocated,
+				committed,
+				paid,
+				percentage,
+			};
+		})
+		.sort((a, b) => b.committed - a.committed);
+
+	// ─── Monthly Cashflow Trend (6 Months) ───────────────────────────────────
+	const months: string[] = [];
+	for (let i = 5; i >= 0; i--) {
+		const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+		const y = d.getFullYear();
+		const m = String(d.getMonth() + 1).padStart(2, '0');
+		months.push(`${y}-${m}`);
+	}
+
+	const allPayments = await db.select().from(payments).where(eq(payments.weddingId, weddingId));
+	const allSavingsTx = savingsGoal
+		? await db
+				.select()
+				.from(savingsTransactions)
+				.where(eq(savingsTransactions.savingsGoalId, savingsGoal.id))
+		: [];
+
+	const monthlyCashflow = months.map((month) => {
+		const savingsIn = allSavingsTx
+			.filter((t) => t.transactionMonth && t.transactionMonth.toISOString().startsWith(month))
+			.reduce((s, t) => s + Number(t.actualAmount ?? 0), 0);
+		const giftsIn = allGifts
+			.filter((g) => g.receivedAt && g.receivedAt.toISOString().startsWith(month))
+			.reduce((s, g) => s + Number(g.amount ?? 0), 0);
+		const expenseOut = allPayments
+			.filter((p) => p.paymentDate && p.paymentDate.toISOString().startsWith(month))
+			.reduce((s, p) => s + Number(p.amount ?? 0), 0);
+		return {
+			month,
+			savingsIn,
+			giftsIn,
+			expenseOut,
+		};
+	});
+
 	const kpi: DashboardKpi = {
 		weddingDate: weddingDate.toISOString().split('T')[0],
 		daysRemaining,
@@ -177,6 +255,19 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		},
 		upcomingDeadlines: upcomingTasks,
 		paymentReminders: unpaidItems,
+		financials: {
+			totalIncome,
+			currentSavings,
+			totalGifts,
+			totalCashGifts,
+			totalTransferGifts,
+			physicalGiftCount,
+			totalExpensePaid: paidBudget,
+			totalExpenseCommitted: committedBudget,
+			netCashflow,
+		},
+		categoryBreakdown,
+		monthlyCashflow,
 	};
 
 	return ok(kpi);
