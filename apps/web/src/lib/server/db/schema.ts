@@ -411,3 +411,20 @@ export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = typeof auditLogs.$inferInsert;
 export type GuestGift = typeof guestGifts.$inferSelect;
 export type InsertGuestGift = typeof guestGifts.$inferInsert;
+
+// 25. masterServices (Master Data Layanan Pernikahan / Service Catalog)
+export const masterServices = mysqlTable('master_services', {
+	id: varchar('id', { length: 26 }).primaryKey(),
+	weddingId: varchar('wedding_id', { length: 26 }).notNull(),
+	name: varchar('name', { length: 200 }).notNull(),
+	category: varchar('category', { length: 100 }).default('Umum'),
+	description: text('description'),
+	isDefault: boolean('is_default').default(false),
+	sortOrder: smallint('sort_order').default(0),
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow(),
+});
+
+export type MasterService = typeof masterServices.$inferSelect;
+export type InsertMasterService = typeof masterServices.$inferInsert;
+
