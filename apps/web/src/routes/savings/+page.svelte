@@ -21,32 +21,43 @@
   let targetInput = $state(100000000);
   let currentInput = $state(10000000);
   let startDateInput = $state(new Date().toISOString().split("T")[0]);
+  let goalErrorMsg = $state("");
 
   // Transaction Form
   let txMonth = $state(new Date().toISOString().slice(0, 7) + "-01");
   let txTarget = $state(0);
   let txActual = $state(0);
   let txNotes = $state("");
+  let txErrorMsg = $state("");
 
   let isSubmitting = $state(false);
 
   async function handleSaveGoal(e: SubmitEvent) {
     e.preventDefault();
     isSubmitting = true;
+    goalErrorMsg = "";
     try {
       const res = await fetch(`/api/weddings/${data.weddingId}/savings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          savingsTarget: targetInput,
-          currentSavings: currentInput,
+          savingsTarget: Number(targetInput),
+          currentSavings: Number(currentInput),
           startDate: startDateInput,
         }),
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && !json?.error) {
         showGoalModal = false;
         await invalidateAll();
+      } else {
+        goalErrorMsg =
+          json?.error?.message ||
+          (json?.error?.details && json?.error?.details[0]?.message) ||
+          "Gagal menyimpan target tabungan";
       }
+    } catch (err: any) {
+      goalErrorMsg = err?.message || "Terjadi kesalahan saat menyimpan target";
     } finally {
       isSubmitting = false;
     }
@@ -55,6 +66,7 @@
   async function handleSaveTx(e: SubmitEvent) {
     e.preventDefault();
     isSubmitting = true;
+    txErrorMsg = "";
     try {
       const res = await fetch(
         `/api/weddings/${data.weddingId}/savings/transactions`,
@@ -63,17 +75,25 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             transactionMonth: txMonth,
-            targetAmount: txTarget,
-            actualAmount: txActual,
+            targetAmount: Number(txTarget),
+            actualAmount: Number(txActual),
             notes: txNotes || undefined,
           }),
         },
       );
-      if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && !json?.error) {
         showTxModal = false;
         txNotes = "";
         await invalidateAll();
+      } else {
+        txErrorMsg =
+          json?.error?.message ||
+          (json?.error?.details && json?.error?.details[0]?.message) ||
+          "Gagal mencatat transaksi tabungan";
       }
+    } catch (err: any) {
+      txErrorMsg = err?.message || "Terjadi kesalahan saat mencatat transaksi";
     } finally {
       isSubmitting = false;
     }
@@ -100,13 +120,19 @@
           if (goalData?.goal) {
             targetInput = goalData.goal.savingsTarget;
             currentInput = goalData.goal.currentSavings;
+            if (goalData.goal.startDate) {
+              startDateInput = typeof goalData.goal.startDate === "string"
+                ? goalData.goal.startDate.split("T")[0]
+                : new Date(goalData.goal.startDate).toISOString().split("T")[0];
+            }
           }
+          goalErrorMsg = "";
           showGoalModal = true;
         }}
         class="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-stone-200 text-xs font-semibold text-stone-700 rounded-lg shadow-2xs hover:bg-stone-50 transition-colors cursor-pointer"
       >
         <Settings class="w-3.5 h-3.5 text-stone-500" />
-        <span>Atur Target</span>
+        <span>{goalData?.goal ? "Ubah Target" : "Atur Target"}</span>
       </button>
       {#if goalData?.goal}
         <button
@@ -141,7 +167,7 @@
         memproyeksikan target bulanan secara otomatis.
       </p>
       <button
-        onclick={() => (showGoalModal = true)}
+        onclick={() => { goalErrorMsg = ""; showGoalModal = true; }}
         class="px-5 py-2.5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer inline-flex items-center gap-1.5"
       >
         <Plus class="w-4 h-4" />
@@ -305,6 +331,12 @@
       <h3 class="font-bold text-sm text-stone-900">
         Konfigurasi Target Tabungan
       </h3>
+      {#if goalErrorMsg}
+        <div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
+          <AlertCircle class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+          <span>{goalErrorMsg}</span>
+        </div>
+      {/if}
       <form onsubmit={handleSaveGoal} class="space-y-3">
         <div>
           <label
@@ -378,6 +410,12 @@
       class="bg-white rounded-xl max-w-sm w-full p-6 space-y-4 shadow-xl border border-stone-200"
     >
       <h3 class="font-bold text-sm text-stone-900">Catat Tabungan Bulanan</h3>
+      {#if txErrorMsg}
+        <div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
+          <AlertCircle class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+          <span>{txErrorMsg}</span>
+        </div>
+      {/if}
       <form onsubmit={handleSaveTx} class="space-y-3">
         <div>
           <label for="txM" class="block text-xs font-medium text-stone-700 mb-1"

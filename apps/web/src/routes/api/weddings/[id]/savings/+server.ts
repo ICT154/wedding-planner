@@ -78,24 +78,58 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 
 	if (!wedding?.weddingDate) return notFound('Wedding date belum diset');
 
+	// Cek apakah goal sudah ada untuk wedding ini (mode edit vs create baru)
+	const [existingGoal] = await db
+		.select()
+		.from(savingsGoals)
+		.where(eq(savingsGoals.weddingId, params.id))
+		.limit(1);
+
+	let txList: Array<{ actualAmount: number }> = [];
+	if (existingGoal) {
+		txList = await db
+			.select({ actualAmount: savingsTransactions.actualAmount })
+			.from(savingsTransactions)
+			.where(eq(savingsTransactions.savingsGoalId, existingGoal.id));
+	}
+
 	const calc = calculateSavings({
 		savingsTarget: parsed.data.savingsTarget,
 		currentSavings: parsed.data.currentSavings,
 		weddingDate: new Date(wedding.weddingDate),
+		transactions: txList,
 	});
 
-	const id = generateId();
-	await db.insert(savingsGoals).values({
-		id,
-		weddingId: params.id,
-		savingsTarget: parsed.data.savingsTarget,
-		currentSavings: parsed.data.currentSavings,
-		startDate: new Date(parsed.data.startDate),
-		monthlyTarget: calc.requiredMonthlySaving,
-		createdAt: new Date(),
-		updatedAt: new Date(),
-	});
+	let goalId = existingGoal?.id;
 
-	const [goal] = await db.select().from(savingsGoals).where(eq(savingsGoals.id, id)).limit(1);
-	return created({ goal, calculation: calc });
+	if (existingGoal) {
+		await db
+			.update(savingsGoals)
+			.set({
+				savingsTarget: parsed.data.savingsTarget,
+				currentSavings: parsed.data.currentSavings,
+				startDate: new Date(parsed.data.startDate),
+				monthlyTarget: calc.requiredMonthlySaving,
+				updatedAt: new Date(),
+			})
+			.where(eq(savingsGoals.id, existingGoal.id));
+	} else {
+		goalId = generateId();
+		await db.insert(savingsGoals).values({
+			id: goalId,
+			weddingId: params.id,
+			savingsTarget: parsed.data.savingsTarget,
+			currentSavings: parsed.data.currentSavings,
+			startDate: new Date(parsed.data.startDate),
+			monthlyTarget: calc.requiredMonthlySaving,
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		});
+	}
+
+	const [goal] = await db.select().from(savingsGoals).where(eq(savingsGoals.id, goalId!)).limit(1);
+	return ok({ goal, calculation: calc });
 };
+
+export const PUT: RequestHandler = POST;
+export const PATCH: RequestHandler = POST;
