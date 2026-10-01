@@ -4,6 +4,7 @@
     calculateMonthlyDeviation,
   } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
+  import CurrencyInput from "$lib/components/CurrencyInput.svelte";
   	import Target from 'lucide-svelte/icons/target';
 	import TrendingUp from 'lucide-svelte/icons/trending-up';
 	import Plus from 'lucide-svelte/icons/plus';
@@ -344,13 +345,10 @@
             class="block text-xs font-medium text-stone-700 mb-1"
             >Target Total Tabungan (Rp)</label
           >
-          <input
+          <CurrencyInput
             id="gTarget"
-            type="number"
             bind:value={targetInput}
-            min="1"
             required
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
           />
         </div>
         <div>
@@ -359,13 +357,10 @@
             class="block text-xs font-medium text-stone-700 mb-1"
             >Saldo Terkumpul Saat Ini (Rp)</label
           >
-          <input
+          <CurrencyInput
             id="gCurrent"
-            type="number"
             bind:value={currentInput}
-            min="0"
             required
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
           />
         </div>
         <div>
@@ -433,26 +428,20 @@
           <label for="txT" class="block text-xs font-medium text-stone-700 mb-1"
             >Target Bulan Ini (Rp)</label
           >
-          <input
+          <CurrencyInput
             id="txT"
-            type="number"
             bind:value={txTarget}
-            min="0"
             required
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
           />
         </div>
         <div>
           <label for="txA" class="block text-xs font-medium text-stone-700 mb-1"
             >Jumlah Aktual Ditabung (Rp)</label
           >
-          <input
+          <CurrencyInput
             id="txA"
-            type="number"
             bind:value={txActual}
-            min="0"
             required
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
           />
         </div>
         <div>

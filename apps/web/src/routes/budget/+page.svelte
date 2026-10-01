@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatRupiah } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
+  import CurrencyInput from "$lib/components/CurrencyInput.svelte";
   	import Plus from 'lucide-svelte/icons/plus';
 	import AlertCircle from 'lucide-svelte/icons/alert-circle';
 	import CreditCard from 'lucide-svelte/icons/credit-card';
@@ -389,13 +390,10 @@
             class="block text-xs font-medium text-stone-700 mb-1"
             >Alokasi Anggaran (Rp)</label
           >
-          <input
+          <CurrencyInput
             id="catPlan"
-            type="number"
             bind:value={newCatPlanned}
-            min="0"
             required
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
           />
         </div>
         <div class="flex justify-end space-x-2 pt-2">
@@ -468,13 +466,10 @@
               class="block text-xs font-medium text-stone-700 mb-1"
               >Biaya Rencana (Rp)</label
             >
-            <input
+            <CurrencyInput
               id="itemPlan"
-              type="number"
               bind:value={newItemPlanned}
-              min="0"
               required
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
             />
           </div>
           <div>
@@ -483,13 +478,10 @@
               class="block text-xs font-medium text-stone-700 mb-1"
               >Biaya Deal / DP</label
             >
-            <input
+            <CurrencyInput
               id="itemDeal"
-              type="number"
               bind:value={newItemNegotiated}
-              min="0"
               placeholder="Jika sudah deal"
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
             />
           </div>
         </div>
@@ -556,13 +548,11 @@
             class="block text-xs font-medium text-stone-700 mb-1"
             >Nominal Pembayaran (Rp)</label
           >
-          <input
+          <CurrencyInput
             id="payAmt"
-            type="number"
             bind:value={payAmount}
-            min="1"
+            min={1}
             required
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
           />
         </div>
         <div class="grid grid-cols-2 gap-3">

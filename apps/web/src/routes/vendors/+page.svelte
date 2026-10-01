@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatRupiah } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
+  import CurrencyInput from "$lib/components/CurrencyInput.svelte";
   	import Search from 'lucide-svelte/icons/search';
 	import Building2 from 'lucide-svelte/icons/building-2';
 	import MapPin from 'lucide-svelte/icons/map-pin';
@@ -357,13 +358,9 @@
               class="block text-xs font-medium text-stone-700 mb-1"
               >Batas Maksimal Anggaran (Rp)</label
             >
-            <input
+            <CurrencyInput
               id="mBud"
-              type="number"
               bind:value={mBudgetMax}
-              min="0"
-              step="5000000"
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
             />
           </div>
 
@@ -595,12 +592,9 @@
               class="block text-xs font-medium text-stone-700 mb-1"
               >Harga Minimum (Rp)</label
             >
-            <input
+            <CurrencyInput
               id="vp1"
-              type="number"
               bind:value={vPriceMin}
-              min="0"
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
             />
           </div>
           <div>
@@ -609,12 +603,9 @@
               class="block text-xs font-medium text-stone-700 mb-1"
               >Harga Maksimum (Rp)</label
             >
-            <input
+            <CurrencyInput
               id="vp2"
-              type="number"
               bind:value={vPriceMax}
-              min="0"
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
             />
           </div>
         </div>

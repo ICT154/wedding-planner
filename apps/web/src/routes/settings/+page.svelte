@@ -12,6 +12,7 @@
   import Loader2 from "lucide-svelte/icons/loader-2";
   import Save from "lucide-svelte/icons/save";
   import Clock from "lucide-svelte/icons/clock";
+  import CurrencyInput from "$lib/components/CurrencyInput.svelte";
 
   let { data } = $props();
 
@@ -294,17 +295,10 @@
             <label for="budgetInput" class="block font-medium text-stone-700 mb-1">
               Total Rencana Anggaran (Planned Budget)
             </label>
-            <div class="relative">
-              <span class="absolute left-3 top-2.5 text-stone-400 font-mono text-xs">Rp</span>
-              <input
-                id="budgetInput"
-                type="number"
-                bind:value={totalPlannedBudget}
-                min="0"
-                step="1000000"
-                class="w-full pl-9 pr-3 py-2 border border-stone-300 rounded-lg bg-white font-mono text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
-              />
-            </div>
+            <CurrencyInput
+              id="budgetInput"
+              bind:value={totalPlannedBudget}
+            />
             <span class="text-[11px] text-stone-500 mt-1 block">
               {formatRupiah(totalPlannedBudget)}
             </span>

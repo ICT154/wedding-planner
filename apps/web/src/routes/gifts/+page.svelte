@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
+  import CurrencyInput from "$lib/components/CurrencyInput.svelte";
   import { page } from "$app/stores";
   import { onMount } from "svelte";
   import { formatRupiah, formatDateId } from "@wedding/shared-utils";
@@ -525,18 +526,11 @@
             <label for="amountInput" class="block font-medium text-stone-700 mb-1">
               Nominal Amplop / Transfer (Rp) <span class="text-rose-500">*</span>
             </label>
-            <div class="relative">
-              <span class="absolute left-3 top-2.5 text-stone-500 font-mono text-xs">Rp</span>
-              <input
-                id="amountInput"
-                type="number"
-                bind:value={amount}
-                min="0"
-                step="10000"
-                required
-                class="w-full pl-9 pr-3 py-2 border border-stone-300 rounded-lg bg-white font-mono text-sm"
-              />
-            </div>
+            <CurrencyInput
+              id="amountInput"
+              bind:value={amount}
+              required
+            />
             {#if amount > 0}
               <span class="text-[11px] text-stone-500 font-mono block mt-1">
                 Terbilang: {formatRupiah(amount)}
