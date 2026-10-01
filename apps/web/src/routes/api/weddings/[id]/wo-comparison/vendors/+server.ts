@@ -35,7 +35,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
     id,
     weddingId: params.id,
     name: parsed.data.name.trim(),
-    category: 'wo',
+    category: 'Wedding Organizer (WO)',
     location: parsed.data.location?.trim() || null,
     contactName: parsed.data.contactName?.trim() || null,
     contactPhone: parsed.data.contactPhone?.trim() || null,

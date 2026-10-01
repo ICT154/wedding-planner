@@ -51,13 +51,20 @@ export const GET: RequestHandler = async ({ params, locals }) => {
       .orderBy(asc(masterServices.sortOrder), asc(masterServices.name));
   }
 
+  // Helper to identify WO category (supports 'wo', 'Wedding Organizer (WO)', etc.)
+  const isWoCategory = (cat: string | null | undefined): boolean => {
+    if (!cat) return false;
+    const c = cat.toLowerCase().trim();
+    return c === 'wo' || c.includes('wedding organizer') || c.includes('(wo)');
+  };
+
   // 2. Fetch all WO vendors
   const allWoVendors = await db
     .select()
     .from(vendors)
     .where(eq(vendors.weddingId, weddingId));
 
-  const woVendorsOnly = allWoVendors.filter((v) => v.category === 'wo');
+  const woVendorsOnly = allWoVendors.filter((v) => isWoCategory(v.category));
 
   // 3. Fetch all packages for WO vendors
   const woVendorIds = woVendorsOnly.map((v) => v.id);
@@ -140,7 +147,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
     0
   );
 
-  const nonWoVendors = allWoVendors.filter((v) => v.category !== 'wo');
+  const nonWoVendors = allWoVendors.filter((v) => !isWoCategory(v.category));
   const bookedVendorsCount = nonWoVendors.filter((v) => v.status === 'booked').length;
   const diyVendorCount = Math.max(1, bookedVendorsCount || nonWoVendors.length);
   const diyTaskCount = allTasks.length;
