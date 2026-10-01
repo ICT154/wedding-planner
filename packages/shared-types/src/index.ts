@@ -1,0 +1,265 @@
+// ============================================================
+// ENUMS — seluruh nilai enum dari PRD
+// ============================================================
+
+export type UserRole = "bride" | "groom" | "admin";
+
+export type WeddingStatus = "active" | "archived";
+
+export type VendorCategory =
+  | "venue"
+  | "catering"
+  | "decoration"
+  | "wo"
+  | "photography"
+  | "videography"
+  | "mua"
+  | "attire"
+  | "invitation"
+  | "entertainment"
+  | "mc"
+  | "souvenir"
+  | "transportation"
+  | "other";
+
+export type VendorStatus =
+  | "prospect"
+  | "contacted"
+  | "negotiating"
+  | "booked"
+  | "rejected";
+
+export type VendorServiceType = "indoor" | "outdoor" | "both";
+
+export type TaskStatus = "todo" | "in_progress" | "blocked" | "done";
+export type TaskPriority = "high" | "medium" | "low";
+
+export type MilestoneLabel =
+  | "H-12"
+  | "H-9"
+  | "H-6"
+  | "H-3"
+  | "H-1M"
+  | "H-1W"
+  | "H-1D"
+  | "H-Day"
+  | "Other";
+
+export type PaymentStatus = "unpaid" | "partial" | "paid" | "overdue";
+export type PaymentType = "deposit" | "installment" | "full";
+
+export type RelationshipCategory =
+  | "family_bride"
+  | "family_groom"
+  | "friend_bride"
+  | "friend_groom"
+  | "colleague"
+  | "other";
+
+export type RsvpStatus =
+  | "pending"
+  | "attending"
+  | "not_attending"
+  | "maybe"
+  | "checked_in";
+
+export type DeliveryChannel = "whatsapp" | "manual";
+
+export type MessageDeliveryStatus =
+  | "pending"
+  | "queued"
+  | "sent"
+  | "delivered"
+  | "read"
+  | "failed";
+
+export type MessageDirection = "outbound" | "inbound";
+
+export type MessageType =
+  | "invitation"
+  | "rsvp_reminder"
+  | "payment_reminder"
+  | "rsvp_response"
+  | "task_reminder"
+  | "confirmation";
+
+export type NotificationChannel = "in_app" | "whatsapp";
+
+export type ResponseChannel = "whatsapp" | "manual" | "web";
+
+// ============================================================
+// VENDOR MATCHING TYPES
+// ============================================================
+
+export interface VendorMatchCriteria {
+  category: VendorCategory;
+  budgetMax: number;
+  guestCount?: number;
+  location?: string;
+  eventType?: string;
+  style?: string;
+  preferredServices?: string[];
+}
+
+export interface VendorMatchResult {
+  vendorId: string;
+  vendorName: string;
+  totalScore: number;
+  breakdown: {
+    locationScore: number;
+    priceScore: number;
+    eventTypeScore: number;
+    styleScore: number;
+    ratingScore: number;
+    statusScore: number;
+  };
+  excluded: boolean;
+  excludeReason?: string;
+}
+
+// ============================================================
+// SAVINGS CALCULATION TYPES
+// ============================================================
+
+export interface SavingsCalculation {
+  monthsRemaining: number;
+  requiredMonthlySaving: number;
+  averageMonthlySaving: number;
+  projectedFinalSavings: number;
+  projectedShortfall: number;   // positif = shortfall, negatif = surplus
+  projectedSurplus: number;     // positif = surplus
+  currentSavings: number;
+  savingsTarget: number;
+  remainingTarget: number;
+}
+
+// ============================================================
+// DASHBOARD KPI TYPES
+// ============================================================
+
+export interface DashboardKpi {
+  weddingDate: string;
+  daysRemaining: number;
+  budget: {
+    planned: number;
+    committed: number;
+    paid: number;
+    remaining: number;
+    variance: number;
+    percentageUsed: number;
+    contingencyFund: number;
+  };
+  savings: SavingsCalculation;
+  tasks: {
+    total: number;
+    done: number;
+    inProgress: number;
+    blocked: number;
+    overdue: number;
+    completionRate: number;
+  };
+  guests: {
+    totalInvited: number;
+    totalRsvpResponded: number;
+    attending: number;
+    notAttending: number;
+    pending: number;
+    checkedIn: number;
+    rsvpResponseRate: number;
+  };
+  upcomingDeadlines: UpcomingDeadline[];
+  paymentReminders: PaymentReminder[];
+}
+
+export interface UpcomingDeadline {
+  type: "task" | "payment";
+  id: string;
+  title: string;
+  dueDate: string;
+  daysUntilDue: number;
+  priority?: TaskPriority;
+}
+
+export interface PaymentReminder {
+  budgetItemId: string;
+  budgetItemName: string;
+  vendorName?: string;
+  remainingPayment: number;
+  dueDate: string;
+  daysUntilDue: number;
+  status: PaymentStatus;
+}
+
+// ============================================================
+// WO vs DIY COMPARISON TYPES
+// ============================================================
+
+export interface WoDiyComparison {
+  wo: {
+    packagePrice: number;
+    includedServices: string[];
+    excludedServices: string[];
+    vendorsManaged: number;
+    estimatedCoordHoursPerWeek: number;
+    userEffortDescription?: string;
+  };
+  diy: {
+    totalCost: number;
+    vendorCount: number;
+    taskCount: number;
+    estimatedCoordHoursPerWeek: number;
+    riskLevel: "low" | "medium" | "high";
+  };
+  comparison: {
+    costDifference: number;  // WO - DIY (positif = DIY lebih murah)
+    effortDifference: number; // DIY - WO effort (positif = DIY lebih besar usahanya)
+    vendorDifference: number; // DIY vendors - WO vendors
+  };
+}
+
+// ============================================================
+// API RESPONSE WRAPPER
+// ============================================================
+
+export interface ApiSuccess<T> {
+  data: T;
+  meta?: {
+    page?: number;
+    limit?: number;
+    total?: number;
+  };
+}
+
+export interface ApiError {
+  error: {
+    code: string;
+    message: string;
+    details?: Array<{ field: string; message: string }>;
+  };
+}
+
+// ============================================================
+// CHECK-IN TYPES
+// ============================================================
+
+export interface CheckInResult {
+  status: "checked_in" | "already_checked_in" | "invalid" | "expired";
+  guestGroup?: {
+    name: string;
+    attendeesCount: number;
+  };
+  checkedInAt?: string;
+  message: string;
+  existingCheckIn?: {
+    checkedInAt: string;
+    checkedInBy: string;
+  };
+}
+
+export interface OfflineCheckIn {
+  token: string;
+  weddingId: string;
+  timestamp: string;
+  deviceInfo?: string;
+  synced: boolean;
+}
