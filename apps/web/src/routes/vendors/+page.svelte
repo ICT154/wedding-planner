@@ -171,11 +171,58 @@
     },
   };
 
+  // Slug to canonical name mapping for robust matching
+  const SLUG_TO_NAME_MAP: Record<string, string> = {
+    venue: "Venue / Gedung",
+    catering: "Katering (Catering)",
+    decoration: "Dekorasi & Pelaminan",
+    wo: "Wedding Organizer (WO)",
+    photography: "Fotografi Liputan",
+    videography: "Videografi & Drone",
+    mua: "Makeup Artist (MUA)",
+    attire: "Busana / Gaun Pengantin",
+    invitation: "Undangan Fisik & Digital",
+    entertainment: "Musik & Hiburan",
+    mc: "Master of Ceremony (MC)",
+    souvenir: "Souvenir Pernikahan",
+    transportation: "Transportasi & Mobil Pengantin",
+    other: "Lainnya",
+  };
+
+  const NAME_TO_SLUG_MAP: Record<string, string> = Object.fromEntries(
+    Object.entries(SLUG_TO_NAME_MAP).map(([slug, name]) => [name.toLowerCase(), slug])
+  );
+
+  function normalizeCategory(cat: string | null | undefined): string {
+    if (!cat) return "";
+    const clean = cat.trim();
+    if (SLUG_TO_NAME_MAP[clean.toLowerCase()]) {
+      return SLUG_TO_NAME_MAP[clean.toLowerCase()];
+    }
+    return clean;
+  }
+
+  function matchesCategory(vCategory: string | null | undefined, filterCategory: string): boolean {
+    if (!filterCategory || filterCategory === "all") return true;
+    if (!vCategory) return false;
+    const vClean = vCategory.trim().toLowerCase();
+    const fClean = filterCategory.trim().toLowerCase();
+    if (vClean === fClean) return true;
+
+    const vNorm = normalizeCategory(vCategory).toLowerCase();
+    const filterNorm = normalizeCategory(filterCategory).toLowerCase();
+    if (vNorm === filterNorm) return true;
+
+    const vSlug = NAME_TO_SLUG_MAP[vNorm] || vClean;
+    const fSlug = NAME_TO_SLUG_MAP[filterNorm] || fClean;
+    return vSlug === fSlug;
+  }
+
   // Derived: Filtered vendors list
   const filteredVendors = $derived.by(() => {
     return (data.vendors || []).filter((v: any) => {
-      // Category filter
-      if (categoryFilter !== "all" && v.category !== categoryFilter) {
+      // Category filter (supports both slug and full name)
+      if (categoryFilter !== "all" && !matchesCategory(v.category, categoryFilter)) {
         return false;
       }
       // Status filter
@@ -262,7 +309,7 @@
   function openEditModal(v: any) {
     editId = v.id;
     editName = v.name || "";
-    editCategory = v.category || (activeCategories[0]?.name ?? "Venue");
+    editCategory = normalizeCategory(v.category) || (activeCategories[0]?.name ?? "Venue / Gedung");
     editLocation = v.location || "";
     editServiceArea = v.serviceArea || "";
     editPriceMin = v.priceMin || null;
@@ -623,13 +670,12 @@
         {#each activeCategories as cat}
           {@const catName = cat.name}
           {@const count = (data.vendors || []).filter(
-            (v: any) => v.category === catName || v.category === cat.id,
+            (v: any) => matchesCategory(v.category, catName),
           ).length}
           <button
             onclick={() => (categoryFilter = catName)}
-            class="px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer {categoryFilter ===
-            catName
-              ? 'bg-stone-900 text-white'
+            class="px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer {matchesCategory(categoryFilter, catName)
+              ? 'bg-stone-900 text-white font-semibold shadow-2xs'
               : 'bg-stone-50 text-stone-600 border border-stone-200 hover:bg-stone-100'}"
           >
             {catName}
@@ -673,7 +719,7 @@
               <div class="flex justify-between items-start gap-2">
                 <div>
                   <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 inline-block">
-                    {v.category}
+                    {normalizeCategory(v.category)}
                   </span>
                   <h3 class="font-bold text-base text-stone-900 mt-1 leading-snug">
                     {v.name}
