@@ -1,13 +1,19 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import QRCode from "qrcode";
-  	import MessageSquare from 'lucide-svelte/icons/message-square';
-	import Clock from 'lucide-svelte/icons/clock';
-	import Plus from 'lucide-svelte/icons/plus';
-	import QrCode from 'lucide-svelte/icons/qr-code';
-	import CheckCircle2 from 'lucide-svelte/icons/check-circle-2';
-	import X from 'lucide-svelte/icons/x';
-	import Send from 'lucide-svelte/icons/send';
+  import { onMount, onDestroy } from "svelte";
+  import MessageSquare from "lucide-svelte/icons/message-square";
+  import Clock from "lucide-svelte/icons/clock";
+  import Plus from "lucide-svelte/icons/plus";
+  import QrCode from "lucide-svelte/icons/qr-code";
+  import CheckCircle2 from "lucide-svelte/icons/check-circle-2";
+  import X from "lucide-svelte/icons/x";
+  import Send from "lucide-svelte/icons/send";
+  import Smartphone from "lucide-svelte/icons/smartphone";
+  import RefreshCw from "lucide-svelte/icons/refresh-cw";
+  import LogOut from "lucide-svelte/icons/log-out";
+  import AlertCircle from "lucide-svelte/icons/alert-circle";
+  import Loader2 from "lucide-svelte/icons/loader-2";
 
   let { data } = $props();
 
@@ -27,6 +33,127 @@
   // Sending state
   let isSendingWa = $state(false);
   let sendFeedback = $state("");
+
+  // WhatsApp Connection State
+  let waStatus = $state<
+    "loading" | "connected" | "qr_ready" | "waiting_qr" | "disconnected" | "service_offline"
+  >("loading");
+  let waSessionName = $state("gozal");
+  let isCheckingWa = $state(false);
+  let showWaModal = $state(false);
+  let waQrCodeDataUrl = $state("");
+  let isFetchingWaQr = $state(false);
+  let waPollTimer: any = null;
+  let waFeedback = $state("");
+
+  async function checkWaStatus() {
+    isCheckingWa = true;
+    try {
+      const res = await fetch("/api/whatsapp/status");
+      const json = await res.json();
+      if (res.ok && json.data) {
+        waStatus = json.data.status;
+        waSessionName = json.data.sessionName || waSessionName;
+      } else {
+        waStatus = "service_offline";
+      }
+    } catch {
+      waStatus = "service_offline";
+    } finally {
+      isCheckingWa = false;
+    }
+  }
+
+  async function fetchWaQr() {
+    isFetchingWaQr = true;
+    waFeedback = "";
+    try {
+      const res = await fetch("/api/whatsapp/qr");
+      const json = await res.json();
+      if (res.ok && json.data) {
+        if (json.data.status === "connected") {
+          waStatus = "connected";
+          showWaModal = false;
+          sendFeedback = "WhatsApp bot telah terhubung!";
+          stopWaPolling();
+        } else {
+          waQrCodeDataUrl = json.data.qrDataUrl || "";
+          waStatus = json.data.status;
+        }
+      } else {
+        waFeedback = json.error?.message || "Gagal memuat QR Code WhatsApp";
+      }
+    } catch (err: any) {
+      waFeedback = err?.message || "Gagal memuat QR Code WhatsApp";
+    } finally {
+      isFetchingWaQr = false;
+    }
+  }
+
+  function startWaPolling() {
+    stopWaPolling();
+    waPollTimer = setInterval(async () => {
+      try {
+        const res = await fetch("/api/whatsapp/status");
+        const json = await res.json();
+        if (res.ok && json.data) {
+          waStatus = json.data.status;
+          if (json.data.status === "connected") {
+            stopWaPolling();
+            showWaModal = false;
+            sendFeedback = "WhatsApp berhasil terhubung dan siap digunakan!";
+          } else if (json.data.status === "qr_ready" && !waQrCodeDataUrl) {
+            await fetchWaQr();
+          }
+        }
+      } catch {}
+    }, 2500);
+  }
+
+  function stopWaPolling() {
+    if (waPollTimer) {
+      clearInterval(waPollTimer);
+      waPollTimer = null;
+    }
+  }
+
+  async function openWaConnectModal() {
+    showWaModal = true;
+    waFeedback = "";
+    waQrCodeDataUrl = "";
+    await fetchWaQr();
+    startWaPolling();
+  }
+
+  function closeWaConnectModal() {
+    showWaModal = false;
+    stopWaPolling();
+  }
+
+  async function handleDisconnectWa() {
+    if (!confirm(`Putuskan koneksi WhatsApp untuk sesi "${waSessionName}"?`)) return;
+    try {
+      const res = await fetch("/api/whatsapp/disconnect", { method: "POST" });
+      const json = await res.json();
+      if (res.ok) {
+        waStatus = "disconnected";
+        waQrCodeDataUrl = "";
+        sendFeedback = "Sesi WhatsApp berhasil diputuskan.";
+      } else {
+        sendFeedback = json.error?.message || "Gagal memutuskan sesi";
+      }
+    } catch (err: any) {
+      sendFeedback = err?.message || "Gagal memutuskan sesi";
+    }
+  }
+
+  onMount(() => {
+    checkWaStatus();
+  });
+
+  onDestroy(() => {
+    stopWaPolling();
+  });
 
   async function handleAddGroup(e: SubmitEvent) {
     e.preventDefault();
@@ -68,6 +195,12 @@
   }
 
   async function sendAllPendingInvitations() {
+    if (waStatus !== "connected") {
+      alert("WhatsApp belum terhubung. Silakan hubungkan WhatsApp terlebih dahulu sebelum mengirim undangan.");
+      openWaConnectModal();
+      return;
+    }
+
     if (!confirm("Kirim undangan WhatsApp ke semua tamu yang belum terkirim?"))
       return;
     isSendingWa = true;
@@ -96,6 +229,12 @@
   }
 
   async function sendRsvpReminder() {
+    if (waStatus !== "connected") {
+      alert("WhatsApp belum terhubung. Silakan hubungkan WhatsApp terlebih dahulu sebelum mengirim reminder.");
+      openWaConnectModal();
+      return;
+    }
+
     if (
       !confirm("Kirim reminder RSVP ke tamu yang belum konfirmasi (Pending)?")
     )
@@ -190,6 +329,108 @@
     </div>
   </div>
 
+  <!-- WhatsApp Status Indicator & Connection Bar -->
+  <div
+    class="p-4 rounded-xl border bg-white shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 {waStatus ===
+    'connected'
+      ? 'border-emerald-200/80 bg-emerald-50/20'
+      : waStatus === 'service_offline'
+        ? 'border-rose-200/80 bg-rose-50/20'
+        : 'border-amber-200/80 bg-amber-50/20'}"
+  >
+    <div class="flex items-center gap-3">
+      <div
+        class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 {waStatus ===
+        'connected'
+          ? 'bg-emerald-100 text-emerald-800'
+          : waStatus === 'service_offline'
+            ? 'bg-rose-100 text-rose-800'
+            : 'bg-amber-100 text-amber-800'}"
+      >
+        <Smartphone class="w-4 h-4" />
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-stone-900">
+            WhatsApp Bot API
+          </span>
+          {#if waStatus === "loading"}
+            <span
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-stone-100 text-stone-600"
+            >
+              <Loader2 class="w-3 h-3 animate-spin" />
+              Memeriksa...
+            </span>
+          {:else if waStatus === "connected"}
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200"
+            >
+              <span class="relative flex h-2 w-2">
+                <span
+                  class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"
+                ></span>
+                <span
+                  class="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"
+                ></span>
+              </span>
+              Terhubung ({waSessionName})
+            </span>
+          {:else if waStatus === "service_offline"}
+            <span
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-100 text-rose-800 border border-rose-200"
+            >
+              Service Offline (Port 3000)
+            </span>
+          {:else}
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200"
+            >
+              Belum Terhubung
+            </span>
+          {/if}
+        </div>
+        <p class="text-[11px] text-stone-500 mt-0.5">
+          {#if waStatus === "connected"}
+            Akun WhatsApp aktif dan siap digunakan untuk blast undangan, pengingat RSVP, dan balasan webhook otomatis.
+          {:else if waStatus === "service_offline"}
+            Service WhatsApp Bot di port 3000 tidak merespon. Pastikan server bot lokal berjalan.
+          {:else}
+            WhatsApp belum ditautkan. Hubungkan WhatsApp untuk dapat mengirimkan undangan langsung ke nomor tamu.
+          {/if}
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
+      <button
+        onclick={checkWaStatus}
+        disabled={isCheckingWa}
+        title="Periksa ulang status koneksi"
+        class="p-2 text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 rounded-lg text-xs transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center justify-center"
+      >
+        <RefreshCw class="w-3.5 h-3.5 {isCheckingWa ? 'animate-spin' : ''}" />
+      </button>
+
+      {#if waStatus === "connected"}
+        <button
+          onclick={handleDisconnectWa}
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-stone-300 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-stone-700 text-xs font-medium rounded-lg transition-colors cursor-pointer"
+        >
+          <LogOut class="w-3.5 h-3.5" />
+          <span>Putuskan Sesi</span>
+        </button>
+      {:else}
+        <button
+          onclick={openWaConnectModal}
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer"
+        >
+          <QrCode class="w-3.5 h-3.5" />
+          <span>Hubungkan WhatsApp</span>
+        </button>
+      {/if}
+    </div>
+  </div>
+
   {#if sendFeedback}
     <div
       class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-lg flex justify-between items-center"
@@ -248,90 +489,107 @@
           </thead>
           <tbody class="divide-y divide-stone-100">
             {#each data.groups as group}
-              {@const inv = group.invitation}
-              {@const rsvp = inv?.rsvp}
-              <tr class="hover:bg-stone-50/70 transition-colors">
+              <tr class="hover:bg-stone-50/50 transition-colors">
                 <td class="px-5 py-3.5">
-                  <div class="font-semibold text-stone-900 text-xs">
-                    {group.groupName}
-                  </div>
-                  <div class="text-[10px] text-stone-400 capitalize mt-0.5">
+                  <span class="font-semibold text-stone-900 block"
+                    >{group.groupName}</span
+                  >
+                  <span
+                    class="text-[10px] text-stone-400 capitalize inline-block"
+                  >
                     {group.relationshipCategory.replace("_", " ")}
-                  </div>
+                  </span>
                 </td>
 
                 <td class="px-4 py-3.5 text-stone-600">
-                  <div class="font-medium text-xs tabular-nums">
-                    {group.guests.length} Tamu
-                  </div>
-                  <div class="text-[10px] text-stone-400 truncate max-w-xs">
-                    {group.guests.map((g: any) => g.name).join(", ")}
+                  <div class="space-y-0.5">
+                    {#each group.guests as guest}
+                      <span class="block">
+                        {guest.name}
+                        {#if guest.isPrimaryContact}
+                          <span
+                            class="text-[9px] px-1 py-0.2 bg-stone-100 text-stone-600 rounded font-medium ml-1"
+                            >Utama</span
+                          >
+                        {/if}
+                      </span>
+                    {/each}
                   </div>
                 </td>
 
+                <td class="px-4 py-3.5 text-stone-600 font-mono">
+                  {group.contactPhone || "-"}
+                </td>
+
                 <td class="px-4 py-3.5">
-                  {#if group.contactPhone}
-                    <span class="text-stone-800 font-mono text-[11px]"
-                      >{group.contactPhone}</span
+                  {#if group.invitation?.deliveryStatus === "sent"}
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
                     >
+                      Terkirim
+                    </span>
+                  {:else if group.invitation?.deliveryStatus === "failed"}
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200"
+                    >
+                      Gagal Kirim
+                    </span>
                   {:else}
-                    <span class="text-stone-400">-</span>
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-semibold bg-stone-100 text-stone-600 border border-stone-200"
+                    >
+                      Pending
+                    </span>
                   {/if}
                 </td>
 
                 <td class="px-4 py-3.5">
-                  <span
-                    class="px-2 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider {inv?.deliveryStatus ===
-                    'sent'
-                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                      : inv?.deliveryStatus === 'delivered'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-stone-100 text-stone-600 border border-stone-200'}"
-                  >
-                    {inv?.deliveryStatus || "pending"}
-                  </span>
+                  {#if group.invitation?.rsvp?.status === "attending"}
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                    >
+                      Hadir ({group.invitation.rsvp.attendeesCount} org)
+                    </span>
+                  {:else if group.invitation?.rsvp?.status === "not_attending"}
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200"
+                    >
+                      Tidak Hadir
+                    </span>
+                  {:else}
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+                    >
+                      Belum Konfirmasi
+                    </span>
+                  {/if}
                 </td>
 
-                <td class="px-4 py-3.5">
-                  <span
-                    class="px-2.5 py-0.5 rounded text-[11px] font-medium uppercase tracking-wider {rsvp?.status ===
-                    'attending'
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold'
-                      : rsvp?.status === 'not_attending'
-                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                        : rsvp?.status === 'checked_in'
-                          ? 'bg-teal-50 text-teal-800 border border-teal-200 font-semibold'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'}"
-                  >
-                    {rsvp?.status === "attending"
-                      ? `Hadir (${rsvp.attendeesCount})`
-                      : rsvp?.status || "Pending"}
-                  </span>
-                </td>
-
-                <td class="px-4 py-3.5 text-right space-x-1.5">
+                <td class="px-4 py-3.5 text-right space-x-1.5 whitespace-nowrap">
                   <button
                     onclick={() => openQrModal(group)}
-                    class="inline-flex items-center gap-1 px-2.5 py-1 bg-stone-100 text-stone-800 hover:bg-stone-200 font-medium rounded text-[11px] cursor-pointer transition-colors"
-                    title="Lihat QR Code Tiket Masuk"
+                    title="Lihat QR Code Tamu"
+                    class="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-md cursor-pointer transition-colors inline-block"
                   >
-                    <QrCode class="w-3 h-3 text-stone-500" />
-                    <span>QR Pass</span>
+                    <QrCode class="w-3.5 h-3.5" />
                   </button>
 
-                  <!-- Quick manual override button -->
-                  {#if inv?.id}
+                  {#if group.invitation}
                     <button
                       onclick={() =>
-                        quickOverrideRsvp(
-                          inv.id,
-                          rsvp?.status === "attending"
-                            ? "not_attending"
-                            : "attending",
-                        )}
-                      class="px-2 py-1 bg-white border border-stone-200 text-stone-600 hover:text-stone-900 font-medium rounded text-[11px] cursor-pointer transition-colors"
+                        quickOverrideRsvp(group.invitation.id, "attending")}
+                      title="Set Hadir Manual"
+                      class="px-2 py-1 bg-stone-100 hover:bg-emerald-50 hover:text-emerald-700 text-stone-700 rounded-md font-medium text-[10px] cursor-pointer transition-colors"
                     >
-                      {rsvp?.status === "attending" ? "Set Batal" : "Set Hadir"}
+                      Set Hadir
+                    </button>
+                    <button
+                      onclick={() =>
+                        quickOverrideRsvp(group.invitation.id, "not_attending")}
+                      title="Set Tidak Hadir"
+                      class="px-2 py-1 bg-stone-100 hover:bg-rose-50 hover:text-rose-700 text-stone-700 rounded-md font-medium text-[10px] cursor-pointer transition-colors"
+                    >
+                      Set Batal
                     </button>
                   {/if}
                 </td>
@@ -344,100 +602,117 @@
   </div>
 </div>
 
-<!-- Modal Add Group -->
+<!-- Modal Tambah Kelompok Tamu -->
 {#if showAddModal}
   <div
-    class="fixed inset-0 bg-stone-900/40 flex items-center justify-center p-4 z-50"
+    class="fixed inset-0 bg-stone-900/50 flex items-center justify-center p-4 z-50"
   >
     <div
       class="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl border border-stone-200"
     >
-      <h3 class="font-bold text-sm text-stone-900">Tambah Tamu / Rombongan</h3>
-      <form onsubmit={handleAddGroup} class="space-y-3">
+      <div
+        class="flex justify-between items-center pb-3 border-b border-stone-100"
+      >
+        <h3 class="font-bold text-sm text-stone-900">
+          Tambah Kelompok Tamu / Keluarga
+        </h3>
+        <button
+          onclick={() => (showAddModal = false)}
+          class="text-stone-400 hover:text-stone-600 cursor-pointer"
+        >
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+
+      <form onsubmit={handleAddGroup} class="space-y-3 text-xs">
         <div>
           <label
-            for="gName"
-            class="block text-xs font-medium text-stone-700 mb-1"
-            >Nama Utama / Rombongan</label
+            for="groupName"
+            class="block font-medium text-stone-700 mb-1"
+            >Nama Kelompok / Keluarga Utama</label
           >
           <input
-            id="gName"
+            id="groupName"
             type="text"
             bind:value={groupName}
             required
-            placeholder="cth. Bpk. Hendra & Keluarga"
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
+            placeholder="Contoh: Keluarga Bpk. Bambang"
+            class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50"
           />
         </div>
+
         <div>
           <label
-            for="gPhone"
-            class="block text-xs font-medium text-stone-700 mb-1"
-            >Nomor WhatsApp</label
+            for="contactPhone"
+            class="block font-medium text-stone-700 mb-1"
+            >Nomor WhatsApp Kontak Utama</label
           >
           <input
-            id="gPhone"
-            type="text"
+            id="contactPhone"
+            type="tel"
             bind:value={contactPhone}
-            placeholder="0812xxxx"
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
+            placeholder="081234567890"
+            class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50 font-mono"
           />
         </div>
+
         <div>
           <label
-            for="gRel"
-            class="block text-xs font-medium text-stone-700 mb-1"
-            >Kategori Hubungan</label
+            for="relationshipCategory"
+            class="block font-medium text-stone-700 mb-1">Kategori Relasi</label
           >
           <select
-            id="gRel"
+            id="relationshipCategory"
             bind:value={relationshipCategory}
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
+            class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50"
           >
             <option value="family_bride">Keluarga Mempelai Wanita</option>
             <option value="family_groom">Keluarga Mempelai Pria</option>
+            <option value="vip">Tamu VIP</option>
             <option value="friend_bride">Teman Mempelai Wanita</option>
             <option value="friend_groom">Teman Mempelai Pria</option>
-            <option value="colleague">Rekan Kerja / Relasi Kantor</option>
+            <option value="colleague">Rekan Kerja</option>
             <option value="other">Lainnya</option>
           </select>
         </div>
 
         <div>
           <label
-            for="addG"
-            class="block text-xs font-medium text-stone-700 mb-1"
-            >Anggota Keluarga / Plus-one</label
+            for="tempGuestName"
+            class="block font-medium text-stone-700 mb-1"
+            >Anggota Keluarga Tambahan</label
           >
           <div class="flex gap-2">
             <input
-              id="addG"
+              id="tempGuestName"
               type="text"
               bind:value={tempGuestName}
-              placeholder="Nama anggota tambahan"
-              class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-stone-300"
+              placeholder="Nama anggota lain..."
+              class="flex-1 px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50"
             />
             <button
               type="button"
               onclick={addGuestToList}
-              class="px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold rounded-lg"
-              >+ Tambah</button
+              class="px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg font-medium cursor-pointer"
             >
+              Tambah
+            </button>
           </div>
+
           {#if additionalGuests.length > 0}
-            <div class="flex flex-wrap gap-1 mt-2">
-              {#each additionalGuests as gName, idx}
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              {#each additionalGuests as ag, idx}
                 <span
-                  class="px-2 py-0.5 bg-stone-50 text-xs rounded border border-stone-200 text-stone-700 flex items-center gap-1.5"
+                  class="px-2 py-0.5 bg-stone-100 border border-stone-200 text-stone-700 rounded-md text-[11px] flex items-center gap-1"
                 >
-                  <span>{gName}</span>
+                  {ag}
                   <button
                     type="button"
                     onclick={() =>
                       (additionalGuests = additionalGuests.filter(
                         (_, i) => i !== idx,
                       ))}
-                    class="text-stone-400 hover:text-rose-600 font-bold"
+                    class="text-stone-400 hover:text-rose-600 font-bold ml-1 cursor-pointer"
                     >&times;</button
                   >
                 </span>
@@ -446,18 +721,33 @@
           {/if}
         </div>
 
-        <div class="flex justify-end space-x-2 pt-2">
+        <div>
+          <label for="notes" class="block font-medium text-stone-700 mb-1"
+            >Catatan Tambahan</label
+          >
+          <textarea
+            id="notes"
+            bind:value={notes}
+            rows="2"
+            placeholder="Catatan meja, plus-one, dll..."
+            class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50"
+          ></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-stone-100">
           <button
             type="button"
             onclick={() => (showAddModal = false)}
-            class="px-3 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200"
-            >Batal</button
+            class="px-3 py-2 border border-stone-300 text-stone-600 rounded-lg hover:bg-stone-50 cursor-pointer"
           >
+            Batal
+          </button>
           <button
             type="submit"
-            class="px-4 py-1.5 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-lg"
-            >Simpan Tamu</button
+            class="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-semibold rounded-lg shadow-2xs cursor-pointer"
           >
+            Simpan Tamu
+          </button>
         </div>
       </form>
     </div>
@@ -510,6 +800,141 @@
       >
         Tutup
       </button>
+    </div>
+  </div>
+{/if}
+
+<!-- Modal Koneksi WhatsApp -->
+{#if showWaModal}
+  <div
+    class="fixed inset-0 bg-stone-900/50 flex items-center justify-center p-4 z-50"
+  >
+    <div
+      class="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl border border-stone-200"
+    >
+      <div
+        class="flex items-center justify-between pb-3 border-b border-stone-100"
+      >
+        <div class="text-left">
+          <h3 class="font-bold text-sm text-stone-900">
+            Hubungkan WhatsApp Bot
+          </h3>
+          <p class="text-[11px] text-stone-500">
+            Sesi: <span class="font-mono font-medium">{waSessionName}</span>
+          </p>
+        </div>
+        <button
+          onclick={closeWaConnectModal}
+          class="text-stone-400 hover:text-stone-700 cursor-pointer"
+        >
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+
+      {#if isFetchingWaQr}
+        <div class="py-12 flex flex-col items-center justify-center space-y-3">
+          <Loader2 class="w-8 h-8 animate-spin text-stone-600" />
+          <p class="text-xs text-stone-600">
+            Menghubungkan ke WhatsApp Bot & memuat QR...
+          </p>
+        </div>
+      {:else if waStatus === "connected"}
+        <div class="py-8 flex flex-col items-center justify-center space-y-3">
+          <div
+            class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center"
+          >
+            <CheckCircle2 class="w-6 h-6" />
+          </div>
+          <p class="text-sm font-semibold text-emerald-800">
+            WhatsApp Berhasil Terhubung!
+          </p>
+          <p class="text-xs text-stone-500">
+            Sesi siap digunakan untuk mengirim undangan & pengingat RSVP.
+          </p>
+          <button
+            onclick={closeWaConnectModal}
+            class="mt-2 px-4 py-2 bg-stone-900 text-white text-xs font-semibold rounded-lg cursor-pointer"
+          >
+            Selesai
+          </button>
+        </div>
+      {:else if waQrCodeDataUrl}
+        <div class="space-y-3">
+          <div
+            class="bg-white p-3 border border-stone-200 rounded-xl inline-block shadow-2xs"
+          >
+            <img
+              src={waQrCodeDataUrl}
+              alt="Scan QR WhatsApp"
+              class="w-52 h-52 mx-auto"
+            />
+          </div>
+          <div
+            class="flex items-center justify-center gap-2 text-xs font-medium text-emerald-800 bg-emerald-50 py-1.5 px-3 rounded-lg border border-emerald-200/60"
+          >
+            <span class="w-2 h-2 rounded-full bg-emerald-600 animate-ping"
+            ></span>
+            <span>Menunggu scan dari aplikasi WhatsApp Anda...</span>
+          </div>
+        </div>
+
+        <div
+          class="bg-stone-50 p-3.5 rounded-xl border border-stone-200 text-left space-y-1.5 text-xs text-stone-600"
+        >
+          <div
+            class="font-semibold text-stone-900 text-[11px] uppercase tracking-wider"
+          >
+            Langkah Menghubungkan:
+          </div>
+          <ol
+            class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed"
+          >
+            <li>Buka WhatsApp di ponsel Anda</li>
+            <li>Buka <b>Pengaturan</b> (iOS) atau menu <b>⋮</b> (Android)</li>
+            <li>Pilih <b>Perangkat Tertaut</b> (Linked Devices)</li>
+            <li>
+              Ketuk <b>Tautkan Perangkat</b> lalu arahkan kamera ke QR Code di atas
+            </li>
+          </ol>
+        </div>
+
+        {#if waFeedback}
+          <div
+            class="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg"
+          >
+            {waFeedback}
+          </div>
+        {/if}
+
+        <div class="flex items-center gap-2 pt-2">
+          <button
+            onclick={fetchWaQr}
+            class="flex-1 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold rounded-lg cursor-pointer"
+          >
+            Segarkan QR
+          </button>
+          <button
+            onclick={closeWaConnectModal}
+            class="flex-1 py-2 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      {:else}
+        <div class="py-8 space-y-3 text-stone-600 text-xs">
+          <AlertCircle class="w-8 h-8 text-amber-500 mx-auto" />
+          <p>
+            {waFeedback ||
+              "QR Code belum siap atau sesi sedang diinisialisasi oleh WhatsApp API."}
+          </p>
+          <button
+            onclick={fetchWaQr}
+            class="px-4 py-2 bg-stone-900 text-white text-xs font-semibold rounded-lg cursor-pointer"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      {/if}
     </div>
   </div>
 {/if}
