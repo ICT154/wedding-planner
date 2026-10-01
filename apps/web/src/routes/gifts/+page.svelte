@@ -18,6 +18,20 @@
 
   let { data } = $props();
 
+  const REL_LABELS: Record<string, string> = {
+    family_bride: "Keluarga Wanita",
+    family_groom: "Keluarga Pria",
+    friend_bride: "Teman Wanita",
+    friend_groom: "Teman Pria",
+    colleague: "Rekan Kerja",
+    other: "Lainnya",
+  };
+
+  function formatRelation(rel: string | null | undefined): string {
+    if (!rel) return "";
+    return REL_LABELS[rel] || rel.replace(/_/g, " ");
+  }
+
   let showModal = $state(false);
   let isEditing = $state(false);
   let editingId = $state<string | null>(null);
@@ -346,8 +360,8 @@
                       {gift.groupName}
                     </span>
                     {#if gift.relationshipCategory}
-                      <span class="text-[10px] text-stone-400 block capitalize">
-                        {gift.relationshipCategory.replace("_", " ")}
+                      <span class="text-[10px] text-stone-400 block">
+                        {formatRelation(gift.relationshipCategory)}
                       </span>
                     {/if}
                   {:else}
@@ -463,7 +477,7 @@
             <option value="">-- Tamu Luar / Tanpa Kelompok Terdaftar --</option>
             {#each data.guestGroups as g}
               <option value={g.id}>
-                {g.groupName} ({g.relationshipCategory.replace("_", " ")})
+                {g.groupName} ({formatRelation(g.relationshipCategory)})
               </option>
             {/each}
           </select>
