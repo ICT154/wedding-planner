@@ -1,16 +1,14 @@
 <script lang="ts">
   import { formatRupiah } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
-  import {
-    Scale,
-    Check,
-    X,
-    SlidersHorizontal,
-    ShieldAlert,
-    Clock,
-    Users,
-    ArrowRight,
-  } from "lucide-svelte";
+  	import Scale from 'lucide-svelte/icons/scale';
+	import Check from 'lucide-svelte/icons/check';
+	import X from 'lucide-svelte/icons/x';
+	import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
+	import ShieldAlert from 'lucide-svelte/icons/shield-alert';
+	import Clock from 'lucide-svelte/icons/clock';
+	import Users from 'lucide-svelte/icons/users';
+	import ArrowRight from 'lucide-svelte/icons/arrow-right';
 
   let { data } = $props();
   const comp = $derived(data.comparisonData?.comparison);

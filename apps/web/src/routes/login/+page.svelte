@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { Heart, Lock, Mail, AlertCircle, ArrowRight } from "lucide-svelte";
+  	import Heart from 'lucide-svelte/icons/heart';
+	import Lock from 'lucide-svelte/icons/lock';
+	import Mail from 'lucide-svelte/icons/mail';
+	import AlertCircle from 'lucide-svelte/icons/alert-circle';
+	import ArrowRight from 'lucide-svelte/icons/arrow-right';
 
   let email = $state("");
   let password = $state("");

@@ -1,17 +1,15 @@
 <script lang="ts">
   import { formatRupiah } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
-  import {
-    Search,
-    Building2,
-    MapPin,
-    MessageSquare,
-    Plus,
-    SlidersHorizontal,
-    Sparkles,
-    CheckCircle2,
-    Phone,
-  } from "lucide-svelte";
+  	import Search from 'lucide-svelte/icons/search';
+	import Building2 from 'lucide-svelte/icons/building-2';
+	import MapPin from 'lucide-svelte/icons/map-pin';
+	import MessageSquare from 'lucide-svelte/icons/message-square';
+	import Plus from 'lucide-svelte/icons/plus';
+	import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
+	import Sparkles from 'lucide-svelte/icons/sparkles';
+	import CheckCircle2 from 'lucide-svelte/icons/check-circle-2';
+	import Phone from 'lucide-svelte/icons/phone';
 
   let { data } = $props();
 

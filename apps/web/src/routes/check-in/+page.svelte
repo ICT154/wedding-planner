@@ -1,16 +1,14 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import { onMount } from "svelte";
-  import {
-    QrCode,
-    Search,
-    CheckCircle2,
-    AlertTriangle,
-    XCircle,
-    WifiOff,
-    UserCheck,
-    ShieldAlert,
-  } from "lucide-svelte";
+  	import QrCode from 'lucide-svelte/icons/qr-code';
+	import Search from 'lucide-svelte/icons/search';
+	import CheckCircle2 from 'lucide-svelte/icons/check-circle-2';
+	import AlertTriangle from 'lucide-svelte/icons/alert-triangle';
+	import XCircle from 'lucide-svelte/icons/x-circle';
+	import WifiOff from 'lucide-svelte/icons/wifi-off';
+	import UserCheck from 'lucide-svelte/icons/user-check';
+	import ShieldAlert from 'lucide-svelte/icons/shield-alert';
 
   let { data } = $props();
   const stats = $derived(data.stats);

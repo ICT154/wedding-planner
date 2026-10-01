@@ -1,15 +1,13 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
-  import {
-    Plus,
-    AlertCircle,
-    Lock,
-    Check,
-    Clock,
-    Calendar,
-    ArrowRight,
-    ArrowLeft,
-  } from "lucide-svelte";
+  	import Plus from 'lucide-svelte/icons/plus';
+	import AlertCircle from 'lucide-svelte/icons/alert-circle';
+	import Lock from 'lucide-svelte/icons/lock';
+	import Check from 'lucide-svelte/icons/check';
+	import Clock from 'lucide-svelte/icons/clock';
+	import Calendar from 'lucide-svelte/icons/calendar';
+	import ArrowRight from 'lucide-svelte/icons/arrow-right';
+	import ArrowLeft from 'lucide-svelte/icons/arrow-left';
 
   let { data } = $props();
 

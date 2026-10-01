@@ -1,19 +1,17 @@
 <script lang="ts">
   import "../app.css";
   import { page } from "$app/stores";
-  import {
-    LayoutDashboard,
-    Wallet,
-    TrendingUp,
-    Building2,
-    Scale,
-    CalendarCheck,
-    Users,
-    QrCode,
-    LogOut,
-    Calendar,
-    Heart,
-  } from "lucide-svelte";
+  	import LayoutDashboard from 'lucide-svelte/icons/layout-dashboard';
+	import Wallet from 'lucide-svelte/icons/wallet';
+	import TrendingUp from 'lucide-svelte/icons/trending-up';
+	import Building2 from 'lucide-svelte/icons/building-2';
+	import Scale from 'lucide-svelte/icons/scale';
+	import CalendarCheck from 'lucide-svelte/icons/calendar-check';
+	import Users from 'lucide-svelte/icons/users';
+	import QrCode from 'lucide-svelte/icons/qr-code';
+	import LogOut from 'lucide-svelte/icons/log-out';
+	import Calendar from 'lucide-svelte/icons/calendar';
+	import Heart from 'lucide-svelte/icons/heart';
 
   let { data, children } = $props();
 

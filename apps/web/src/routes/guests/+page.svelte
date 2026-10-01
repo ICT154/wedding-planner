@@ -1,15 +1,13 @@
 <script lang="ts">
   import { invalidateAll } from "$app/navigation";
   import QRCode from "qrcode";
-  import {
-    MessageSquare,
-    Clock,
-    Plus,
-    QrCode,
-    CheckCircle2,
-    X,
-    Send,
-  } from "lucide-svelte";
+  	import MessageSquare from 'lucide-svelte/icons/message-square';
+	import Clock from 'lucide-svelte/icons/clock';
+	import Plus from 'lucide-svelte/icons/plus';
+	import QrCode from 'lucide-svelte/icons/qr-code';
+	import CheckCircle2 from 'lucide-svelte/icons/check-circle-2';
+	import X from 'lucide-svelte/icons/x';
+	import Send from 'lucide-svelte/icons/send';
 
   let { data } = $props();
 

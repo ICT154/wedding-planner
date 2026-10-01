@@ -2,17 +2,15 @@
   import { formatDateId } from "@wedding/shared-utils";
   import QRCode from "qrcode";
   import { onMount } from "svelte";
-  import {
-    Heart,
-    CheckCircle2,
-    XCircle,
-    QrCode,
-    Calendar,
-    MapPin,
-    Users,
-    Loader2,
-    Sparkles,
-  } from "lucide-svelte";
+  	import Heart from 'lucide-svelte/icons/heart';
+	import CheckCircle2 from 'lucide-svelte/icons/check-circle-2';
+	import XCircle from 'lucide-svelte/icons/x-circle';
+	import QrCode from 'lucide-svelte/icons/qr-code';
+	import Calendar from 'lucide-svelte/icons/calendar';
+	import MapPin from 'lucide-svelte/icons/map-pin';
+	import Users from 'lucide-svelte/icons/users';
+	import Loader2 from 'lucide-svelte/icons/loader-2';
+	import Sparkles from 'lucide-svelte/icons/sparkles';
 
   let { data } = $props();
   const inv = $derived(data.invitationData);

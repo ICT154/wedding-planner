@@ -4,14 +4,12 @@
     calculateMonthlyDeviation,
   } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
-  import {
-    Target,
-    TrendingUp,
-    Plus,
-    Settings,
-    AlertCircle,
-    CheckCircle2,
-  } from "lucide-svelte";
+  	import Target from 'lucide-svelte/icons/target';
+	import TrendingUp from 'lucide-svelte/icons/trending-up';
+	import Plus from 'lucide-svelte/icons/plus';
+	import Settings from 'lucide-svelte/icons/settings';
+	import AlertCircle from 'lucide-svelte/icons/alert-circle';
+	import CheckCircle2 from 'lucide-svelte/icons/check-circle-2';
 
   let { data } = $props();
   const goalData = $derived(data.goalData);

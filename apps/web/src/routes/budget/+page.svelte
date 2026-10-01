@@ -1,7 +1,10 @@
 <script lang="ts">
   import { formatRupiah } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
-  import { Plus, AlertCircle, CreditCard, FolderPlus } from "lucide-svelte";
+  	import Plus from 'lucide-svelte/icons/plus';
+	import AlertCircle from 'lucide-svelte/icons/alert-circle';
+	import CreditCard from 'lucide-svelte/icons/credit-card';
+	import FolderPlus from 'lucide-svelte/icons/folder-plus';
 
   let { data } = $props();
 

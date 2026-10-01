@@ -1,17 +1,15 @@
 <script lang="ts">
   import { formatRupiah, formatDateId } from "@wedding/shared-utils";
-  import {
-    Clock,
-    Wallet,
-    TrendingUp,
-    Users,
-    CalendarCheck,
-    CreditCard,
-    AlertTriangle,
-    CheckCircle2,
-    Calendar,
-    ArrowUpRight,
-  } from "lucide-svelte";
+  	import Clock from 'lucide-svelte/icons/clock';
+	import Wallet from 'lucide-svelte/icons/wallet';
+	import TrendingUp from 'lucide-svelte/icons/trending-up';
+	import Users from 'lucide-svelte/icons/users';
+	import CalendarCheck from 'lucide-svelte/icons/calendar-check';
+	import CreditCard from 'lucide-svelte/icons/credit-card';
+	import AlertTriangle from 'lucide-svelte/icons/alert-triangle';
+	import CheckCircle2 from 'lucide-svelte/icons/check-circle-2';
+	import Calendar from 'lucide-svelte/icons/calendar';
+	import ArrowUpRight from 'lucide-svelte/icons/arrow-up-right';
 
   let { data } = $props();
   const kpi = $derived(data.kpi);
