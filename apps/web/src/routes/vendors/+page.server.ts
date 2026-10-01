@@ -6,11 +6,17 @@ export const load: PageServerLoad = async ({ fetch, locals }) => {
 		throw redirect(302, '/login');
 	}
 
-	const res = await fetch(`/api/weddings/${locals.weddingId}/vendors`);
-	const vendors = res.ok ? (await res.json()).data : [];
+	const [vendorsRes, categoriesRes] = await Promise.all([
+		fetch(`/api/weddings/${locals.weddingId}/vendors`),
+		fetch(`/api/weddings/${locals.weddingId}/vendor-categories`),
+	]);
+
+	const vendors = vendorsRes.ok ? (await vendorsRes.json()).data : [];
+	const categories = categoriesRes.ok ? (await categoriesRes.json()).data : [];
 
 	return {
 		vendors,
+		categories,
 		weddingId: locals.weddingId,
 	};
 };

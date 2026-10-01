@@ -68,7 +68,7 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
 
 const createVendorSchema = z.object({
 	name: z.string().min(1).max(200),
-	category: vendorCategoryEnum,
+	category: z.string().min(1).max(100),
 	location: z.string().max(200).optional(),
 	serviceArea: z.string().max(200).optional(),
 	priceMin: z.number().int().min(0).optional(),

@@ -20,7 +20,8 @@ export type VendorCategory =
   | "mc"
   | "souvenir"
   | "transportation"
-  | "other";
+  | "other"
+  | (string & {});
 
 export type VendorStatus =
   | "prospect"

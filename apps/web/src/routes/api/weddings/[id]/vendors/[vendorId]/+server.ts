@@ -39,22 +39,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 
 const updateVendorSchema = z.object({
 	name: z.string().min(1).max(200).optional(),
-	category: z.enum([
-		'venue',
-		'catering',
-		'decoration',
-		'wo',
-		'photography',
-		'videography',
-		'mua',
-		'attire',
-		'invitation',
-		'entertainment',
-		'mc',
-		'souvenir',
-		'transportation',
-		'other',
-	]).optional(),
+	category: z.string().min(1).max(100).optional(),
 	location: z.string().max(200).optional().nullable(),
 	serviceArea: z.string().max(200).optional().nullable(),
 	priceMin: z.number().int().min(0).optional().nullable(),

@@ -124,7 +124,7 @@ export const vendors = mysqlTable('vendors', {
 	id: varchar('id', { length: 26 }).primaryKey(),
 	weddingId: varchar('wedding_id', { length: 26 }).notNull(),
 	name: varchar('name', { length: 200 }).notNull(),
-	category: mysqlEnum('category', ['venue','catering','decoration','wo','photography','videography','mua','attire','invitation','entertainment','mc','souvenir','transportation','other']).notNull(),
+	category: varchar('category', { length: 100 }).notNull(),
 	location: varchar('location', { length: 200 }),
 	serviceArea: varchar('service_area', { length: 200 }),
 	priceMin: bigint('price_min', { mode: 'number' }),
@@ -140,6 +140,18 @@ export const vendors = mysqlTable('vendors', {
 	status: mysqlEnum('status', ['prospect','contacted','negotiating','booked','rejected']).default('prospect'),
 	availabilityNote: text('availability_note'),
 	notes: text('notes'),
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow(),
+});
+
+// 9b. vendorCategories
+export const vendorCategories = mysqlTable('vendor_categories', {
+	id: varchar('id', { length: 26 }).primaryKey(),
+	weddingId: varchar('wedding_id', { length: 26 }).notNull(),
+	name: varchar('name', { length: 100 }).notNull(),
+	icon: varchar('icon', { length: 50 }),
+	sortOrder: int('sort_order').default(0),
+	isDefault: boolean('is_default').default(false),
 	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow(),
 	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow(),
 });

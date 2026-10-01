@@ -64,6 +64,7 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
 
 	const vendorsWithRating = allVendors.map((v) => ({
 		...v,
+		category: v.category as any,
 		status: v.status ?? 'prospect',
 		averageRating: ratingMap.get(v.id) ?? null,
 	}));
