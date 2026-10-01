@@ -11,7 +11,7 @@ const updateItemSchema = z.object({
 	categoryId: z.string().min(1).optional(),
 	plannedCost: z.number().int().min(0).optional(),
 	negotiatedCost: z.number().int().min(0).optional().nullable(),
-	paymentDueDate: z.string().date().optional().nullable(),
+	paymentDueDate: z.string().optional().nullable(),
 	vendorId: z.string().optional().nullable(),
 	payer: z.string().max(100).optional().nullable(),
 	notes: z.string().optional().nullable(),
@@ -40,7 +40,7 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 	}
 
 	const data = parsed.data;
-	const planned = data.plannedCost ?? existing.plannedCost;
+	const planned = data.plannedCost !== undefined ? data.plannedCost : existing.plannedCost;
 	const negotiated = data.negotiatedCost !== undefined ? data.negotiatedCost : existing.negotiatedCost;
 	const isOverBudget = negotiated != null && negotiated > planned;
 
@@ -55,17 +55,29 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 		paymentStatus = 'unpaid';
 	}
 
+	let dueDate: Date | null | undefined = undefined;
+	if (data.paymentDueDate !== undefined) {
+		if (data.paymentDueDate === null || data.paymentDueDate.trim() === '') {
+			dueDate = null;
+		} else {
+			const parsedDate = new Date(data.paymentDueDate);
+			if (!isNaN(parsedDate.getTime())) {
+				dueDate = parsedDate;
+			}
+		}
+	}
+
 	await db
 		.update(budgetItems)
 		.set({
-			name: data.name,
-			categoryId: data.categoryId,
-			plannedCost: data.plannedCost,
-			negotiatedCost: data.negotiatedCost,
-			paymentDueDate: data.paymentDueDate ? new Date(data.paymentDueDate) : data.paymentDueDate === null ? null : undefined,
-			vendorId: data.vendorId,
-			payer: data.payer,
-			notes: data.notes,
+			name: data.name !== undefined ? data.name.trim() : existing.name,
+			categoryId: data.categoryId !== undefined ? data.categoryId : existing.categoryId,
+			plannedCost: planned,
+			negotiatedCost: negotiated,
+			paymentDueDate: dueDate !== undefined ? dueDate : existing.paymentDueDate,
+			vendorId: data.vendorId !== undefined ? (data.vendorId?.trim() || null) : existing.vendorId,
+			payer: data.payer !== undefined ? (data.payer?.trim() || null) : existing.payer,
+			notes: data.notes !== undefined ? (data.notes?.trim() || null) : existing.notes,
 			isOverBudget,
 			paymentStatus,
 			updatedAt: new Date(),

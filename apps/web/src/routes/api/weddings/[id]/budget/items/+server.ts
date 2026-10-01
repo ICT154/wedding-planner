@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
-import { budgetItems, budgetCategories, vendors } from '$lib/server/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { budgetItems, budgetCategories, vendors, payments } from '$lib/server/db/schema';
+import { eq, and, desc } from 'drizzle-orm';
 import { ok, created, forbidden, validationError } from '$lib/server/utils/response';
 import { requireMember } from '$lib/server/utils/guards';
 import { generateId } from '$lib/server/utils/ulid';
@@ -13,23 +13,39 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	if (!guard.ok) return guard.error;
 	if (guard.weddingId !== params.id) return forbidden();
 
-	const items = await db
-		.select()
+	const rows = await db
+		.select({
+			item: budgetItems,
+			vendorName: vendors.name,
+		})
 		.from(budgetItems)
+		.leftJoin(vendors, eq(budgetItems.vendorId, vendors.id))
 		.where(eq(budgetItems.weddingId, params.id));
 
-	return ok(items);
+	const allPayments = await db
+		.select()
+		.from(payments)
+		.where(eq(payments.weddingId, params.id))
+		.orderBy(desc(payments.paymentDate), desc(payments.createdAt));
+
+	const itemsWithDetails = rows.map(({ item, vendorName }) => ({
+		...item,
+		vendorName: vendorName || null,
+		payments: allPayments.filter((p) => p.budgetItemId === item.id),
+	}));
+
+	return ok(itemsWithDetails);
 };
 
 const createItemSchema = z.object({
 	categoryId: z.string().min(1),
 	name: z.string().min(1).max(200),
 	plannedCost: z.number().int().min(0),
-	negotiatedCost: z.number().int().min(0).optional(),
-	paymentDueDate: z.string().date().optional(),
-	vendorId: z.string().optional(),
-	payer: z.string().max(100).optional(),
-	notes: z.string().optional(),
+	negotiatedCost: z.number().int().min(0).optional().nullable(),
+	paymentDueDate: z.string().optional().nullable(),
+	vendorId: z.string().optional().nullable(),
+	payer: z.string().max(100).optional().nullable(),
+	notes: z.string().optional().nullable(),
 });
 
 // POST /api/weddings/:id/budget/items
@@ -50,19 +66,27 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 	const isOverBudget = data.negotiatedCost != null && data.negotiatedCost > data.plannedCost;
 	const id = generateId();
 
+	let dueDate: Date | undefined = undefined;
+	if (data.paymentDueDate && data.paymentDueDate.trim() !== '') {
+		const parsedDate = new Date(data.paymentDueDate);
+		if (!isNaN(parsedDate.getTime())) {
+			dueDate = parsedDate;
+		}
+	}
+
 	await db.insert(budgetItems).values({
 		id,
 		weddingId: params.id,
 		categoryId: data.categoryId,
-		name: data.name,
+		name: data.name.trim(),
 		plannedCost: data.plannedCost,
-		negotiatedCost: data.negotiatedCost,
+		negotiatedCost: data.negotiatedCost ?? undefined,
 		paidAmount: 0,
-		paymentDueDate: data.paymentDueDate ? new Date(data.paymentDueDate) : undefined,
+		paymentDueDate: dueDate,
 		paymentStatus: 'unpaid',
-		vendorId: data.vendorId,
-		payer: data.payer,
-		notes: data.notes,
+		vendorId: data.vendorId ? data.vendorId.trim() : null,
+		payer: data.payer ? data.payer.trim() : null,
+		notes: data.notes ? data.notes.trim() : null,
 		isOverBudget,
 		createdAt: new Date(),
 		updatedAt: new Date(),
