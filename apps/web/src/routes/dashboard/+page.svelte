@@ -15,6 +15,7 @@
   import Banknote from "lucide-svelte/icons/banknote";
   import BarChart3 from "lucide-svelte/icons/bar-chart-3";
   import PieChart from "lucide-svelte/icons/pie-chart";
+  import Settings from "lucide-svelte/icons/settings";
 
   let { data } = $props();
   const kpi = $derived(data.kpi);
@@ -58,11 +59,20 @@
         class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
       >
         <div>
-          <div
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-800 border border-stone-700 rounded-md text-[11px] font-medium text-stone-300 mb-2.5"
-          >
-            <Clock class="w-3.5 h-3.5 text-[#c29b38]" />
-            <span>Hitung Mundur Hari H</span>
+          <div class="flex items-center gap-2 mb-2.5 flex-wrap">
+            <div
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-800 border border-stone-700 rounded-md text-[11px] font-medium text-stone-300"
+            >
+              <Clock class="w-3.5 h-3.5 text-[#c29b38]" />
+              <span>Hitung Mundur Hari H</span>
+            </div>
+            {#if data.wedding?.groomName || data.wedding?.brideName}
+              <div
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-800/80 border border-stone-700/80 rounded-md text-[11px] font-medium text-amber-200/90"
+              >
+                <span>{data.wedding?.groomName || "Groom"} & {data.wedding?.brideName || "Bride"}</span>
+              </div>
+            {/if}
           </div>
           <h1
             class="text-2xl sm:text-3xl font-bold tracking-tight text-stone-50 font-serif"
@@ -83,19 +93,30 @@
           </p>
         </div>
 
-        <div
-          class="bg-stone-800/80 rounded-xl p-4 text-center border border-stone-700 min-w-[130px]"
-        >
+        <div class="flex items-center gap-3">
           <div
-            class="text-3xl font-bold tracking-tight text-white tabular-nums font-mono"
+            class="bg-stone-800/80 rounded-xl p-4 text-center border border-stone-700 min-w-[120px]"
           >
-            {Math.max(0, kpi.daysRemaining)}
+            <div
+              class="text-3xl font-bold tracking-tight text-white tabular-nums font-mono"
+            >
+              {Math.max(0, kpi.daysRemaining)}
+            </div>
+            <div
+              class="text-[10px] font-medium tracking-wider uppercase text-stone-400 mt-0.5"
+            >
+              Hari Tersisa
+            </div>
           </div>
-          <div
-            class="text-[10px] font-medium tracking-wider uppercase text-stone-400 mt-0.5"
+
+          <a
+            href="/settings"
+            class="inline-flex flex-col items-center justify-center gap-1.5 bg-stone-800/80 hover:bg-stone-700 text-stone-300 hover:text-white rounded-xl p-4 border border-stone-700 transition-colors text-center min-w-[110px]"
+            title="Ubah Tanggal Pernikahan & Nama Mempelai di Pengaturan"
           >
-            Hari Tersisa
-          </div>
+            <Settings class="w-5 h-5 text-[#c29b38]" />
+            <span class="text-[11px] font-medium">Ubah Profil</span>
+          </a>
         </div>
       </div>
     </div>
@@ -669,6 +690,8 @@
                 )}
 
                 <div
+                  role="group"
+                  aria-label="Arus kas {item.month}"
                   class="flex-1 flex flex-col items-center justify-end h-full group relative cursor-pointer"
                   onmouseenter={() => (hoveredMonth = item)}
                   onmouseleave={() => (hoveredMonth = null)}

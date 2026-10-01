@@ -2,7 +2,7 @@ import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { weddings } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
-import { ok, notFound, forbidden, unauthorized } from '$lib/server/utils/response';
+import { ok, notFound, forbidden, unauthorized, validationError } from '$lib/server/utils/response';
 import { requireOwner, requireMember } from '$lib/server/utils/guards';
 import { z } from 'zod';
 import { createAuditLog } from '$lib/server/utils/audit';
@@ -50,7 +50,9 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 
 	const parsed = updateWeddingSchema.safeParse(body);
 	if (!parsed.success) {
-		return ok({ error: parsed.error.message });
+		return validationError(
+			parsed.error.errors.map((e) => ({ field: e.path.join('.'), message: e.message }))
+		);
 	}
 
 	const data = parsed.data;
@@ -65,7 +67,12 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
 		.set({
 			...data,
 			weddingDate: data.weddingDate ? new Date(data.weddingDate) : undefined,
-			rsvpDeadline: data.rsvpDeadline ? new Date(data.rsvpDeadline) : undefined,
+			rsvpDeadline:
+				data.rsvpDeadline !== undefined
+					? data.rsvpDeadline
+						? new Date(data.rsvpDeadline)
+						: null
+					: undefined,
 			updatedAt: new Date(),
 		})
 		.where(eq(weddings.id, params.id));

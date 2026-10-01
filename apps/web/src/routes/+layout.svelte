@@ -1,18 +1,19 @@
 <script lang="ts">
   import "../app.css";
   import { page } from "$app/stores";
-  	import LayoutDashboard from 'lucide-svelte/icons/layout-dashboard';
-	import Wallet from 'lucide-svelte/icons/wallet';
-	import TrendingUp from 'lucide-svelte/icons/trending-up';
-	import Building2 from 'lucide-svelte/icons/building-2';
-	import Scale from 'lucide-svelte/icons/scale';
-	import CalendarCheck from 'lucide-svelte/icons/calendar-check';
-	import Users from 'lucide-svelte/icons/users';
-	import QrCode from 'lucide-svelte/icons/qr-code';
-	import LogOut from 'lucide-svelte/icons/log-out';
-	import Calendar from 'lucide-svelte/icons/calendar';
-	import Heart from 'lucide-svelte/icons/heart';
-	import Gift from 'lucide-svelte/icons/gift';
+  import LayoutDashboard from "lucide-svelte/icons/layout-dashboard";
+  import Wallet from "lucide-svelte/icons/wallet";
+  import TrendingUp from "lucide-svelte/icons/trending-up";
+  import Building2 from "lucide-svelte/icons/building-2";
+  import Scale from "lucide-svelte/icons/scale";
+  import CalendarCheck from "lucide-svelte/icons/calendar-check";
+  import Users from "lucide-svelte/icons/users";
+  import QrCode from "lucide-svelte/icons/qr-code";
+  import LogOut from "lucide-svelte/icons/log-out";
+  import Calendar from "lucide-svelte/icons/calendar";
+  import Heart from "lucide-svelte/icons/heart";
+  import Gift from "lucide-svelte/icons/gift";
+  import Settings from "lucide-svelte/icons/settings";
 
   let { data, children } = $props();
 
@@ -32,6 +33,7 @@
     { name: "Tamu & RSVP", href: "/guests", icon: Users },
     { name: "Tanda Kasih", href: "/gifts", icon: Gift },
     { name: "Check-in Hari H", href: "/check-in", icon: QrCode },
+    { name: "Pengaturan", href: "/settings", icon: Settings },
   ];
 
   async function handleLogout() {
@@ -74,8 +76,8 @@
             </div>
           </div>
 
-          <div class="flex items-center space-x-4">
-            <div class="text-right hidden sm:block">
+          <div class="flex items-center space-x-2 sm:space-x-3">
+            <div class="text-right hidden sm:block pr-1">
               <div class="text-xs font-semibold text-stone-900">
                 {data.user.name}
               </div>
@@ -83,6 +85,16 @@
                 {data.role || "Member"}
               </div>
             </div>
+
+            <a
+              href="/settings"
+              title="Pengaturan Profil & Pernikahan"
+              class="inline-flex items-center gap-1.5 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-100 px-2.5 py-1.5 rounded-md border border-stone-200 transition-colors"
+            >
+              <Settings class="w-3.5 h-3.5 text-stone-500" />
+              <span class="hidden sm:inline">Pengaturan</span>
+            </a>
+
             <button
               onclick={handleLogout}
               class="inline-flex items-center gap-1.5 text-xs text-stone-600 hover:text-rose-700 hover:bg-stone-100 px-2.5 py-1.5 rounded-md border border-stone-200 transition-colors cursor-pointer"
