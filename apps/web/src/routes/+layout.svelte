@@ -12,6 +12,7 @@
 	import LogOut from 'lucide-svelte/icons/log-out';
 	import Calendar from 'lucide-svelte/icons/calendar';
 	import Heart from 'lucide-svelte/icons/heart';
+	import Gift from 'lucide-svelte/icons/gift';
 
   let { data, children } = $props();
 
@@ -29,6 +30,7 @@
     { name: "WO vs DIY", href: "/comparator", icon: Scale },
     { name: "Timeline", href: "/timeline", icon: CalendarCheck },
     { name: "Tamu & RSVP", href: "/guests", icon: Users },
+    { name: "Tanda Kasih", href: "/gifts", icon: Gift },
     { name: "Check-in Hari H", href: "/check-in", icon: QrCode },
   ];
 

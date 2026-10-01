@@ -8,6 +8,13 @@
       "when": 1790824863190,
       "tag": "0000_lowly_phantom_reporter",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1790829076385,
+      "tag": "0001_handy_dragon_lord",
+      "breakpoints": true
     }
   ]
 }

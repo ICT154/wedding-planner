@@ -14,6 +14,7 @@
   import LogOut from "lucide-svelte/icons/log-out";
   import AlertCircle from "lucide-svelte/icons/alert-circle";
   import Loader2 from "lucide-svelte/icons/loader-2";
+  import Gift from "lucide-svelte/icons/gift";
 
   let { data } = $props();
 
@@ -566,6 +567,14 @@
                 </td>
 
                 <td class="px-4 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                  <a
+                    href={`/gifts?groupId=${group.id}&name=${encodeURIComponent(group.groupName)}`}
+                    title="Catat Tanda Kasih / Amplop Tamu"
+                    class="p-1.5 bg-stone-100 hover:bg-amber-100 hover:text-amber-800 text-stone-700 rounded-md transition-colors inline-block"
+                  >
+                    <Gift class="w-3.5 h-3.5" />
+                  </a>
+
                   <button
                     onclick={() => openQrModal(group)}
                     title="Lihat QR Code Tamu"

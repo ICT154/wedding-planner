@@ -345,6 +345,24 @@ export const auditLogs = mysqlTable('audit_logs', {
 	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow(),
 });
 
+// 24. guestGifts (Tanda Kasih & Amplop Pernikahan / Envelopes & Gifts Tracker)
+export const guestGifts = mysqlTable('guest_gifts', {
+	id: varchar('id', { length: 26 }).primaryKey(),
+	weddingId: varchar('wedding_id', { length: 26 }).notNull(),
+	guestGroupId: varchar('guest_group_id', { length: 26 }),
+	guestId: varchar('guest_id', { length: 26 }),
+	giverName: varchar('giver_name', { length: 255 }).notNull(),
+	giftType: mysqlEnum('gift_type', ['cash', 'transfer', 'physical_gift']).notNull().default('cash'),
+	amount: bigint('amount', { mode: 'number' }),
+	giftDescription: text('gift_description'),
+	bankDestination: varchar('bank_destination', { length: 100 }),
+	receivedAt: timestamp('received_at', { mode: 'date' }).defaultNow(),
+	receivedBy: varchar('received_by', { length: 255 }),
+	notes: text('notes'),
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow(),
+});
+
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 export type Wedding = typeof weddings.$inferSelect;
@@ -391,3 +409,5 @@ export type MessageLog = typeof messageLogs.$inferSelect;
 export type InsertMessageLog = typeof messageLogs.$inferInsert;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = typeof auditLogs.$inferInsert;
+export type GuestGift = typeof guestGifts.$inferSelect;
+export type InsertGuestGift = typeof guestGifts.$inferInsert;
