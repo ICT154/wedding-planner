@@ -27,10 +27,20 @@ export function calculateSavings(params: {
     monthsRemaining > 0 ? Math.ceil(remainingTarget / monthsRemaining) : 0;
 
   const txList = params.transactions ?? [];
-  const averageMonthlySaving =
-    txList.length > 0
-      ? txList.reduce((sum, t) => sum + t.actualAmount, 0) / txList.length
-      : 0;
+  const uniqueMonths = new Set(
+    txList.map((t: any) => {
+      if (!t.transactionMonth) return Math.random().toString();
+      const d = new Date(t.transactionMonth);
+      return `${d.getFullYear()}-${d.getMonth() + 1}`;
+    })
+  );
+  const monthsCount = Math.max(1, uniqueMonths.size);
+  const totalSaved = txList.reduce((sum, t: any) => {
+    const amt = Number(t.actualAmount) || 0;
+    if (t.depositType === 'investment_loss') return sum - amt;
+    return sum + amt;
+  }, 0);
+  const averageMonthlySaving = txList.length > 0 ? totalSaved / monthsCount : 0;
 
   const projectedFinalSavings =
     params.currentSavings + averageMonthlySaving * monthsRemaining;

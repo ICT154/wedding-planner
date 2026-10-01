@@ -5,18 +5,33 @@
   } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
   import CurrencyInput from "$lib/components/CurrencyInput.svelte";
-  	import Target from 'lucide-svelte/icons/target';
-	import TrendingUp from 'lucide-svelte/icons/trending-up';
-	import Plus from 'lucide-svelte/icons/plus';
-	import Settings from 'lucide-svelte/icons/settings';
-	import AlertCircle from 'lucide-svelte/icons/alert-circle';
-	import CheckCircle2 from 'lucide-svelte/icons/check-circle-2';
+  import Target from "lucide-svelte/icons/target";
+  import TrendingUp from "lucide-svelte/icons/trending-up";
+  import TrendingDown from "lucide-svelte/icons/trending-down";
+  import Plus from "lucide-svelte/icons/plus";
+  import Settings from "lucide-svelte/icons/settings";
+  import AlertCircle from "lucide-svelte/icons/alert-circle";
+  import CheckCircle2 from "lucide-svelte/icons/check-circle-2";
+  import Pencil from "lucide-svelte/icons/pencil";
+  import Trash2 from "lucide-svelte/icons/trash-2";
+  import Coins from "lucide-svelte/icons/coins";
+  import Wallet from "lucide-svelte/icons/wallet";
+  import Building2 from "lucide-svelte/icons/building-2";
+  import Calendar from "lucide-svelte/icons/calendar";
+  import Sparkles from "lucide-svelte/icons/sparkles";
+  import Info from "lucide-svelte/icons/info";
+  import ArrowUpRight from "lucide-svelte/icons/arrow-up-right";
+  import ArrowDownRight from "lucide-svelte/icons/arrow-down-right";
+  import X from "lucide-svelte/icons/x";
 
   let { data } = $props();
   const goalData = $derived(data.goalData);
 
+  // Modals state
   let showGoalModal = $state(false);
   let showTxModal = $state(false);
+  let showEditModal = $state(false);
+  let showDeleteModal = $state(false);
 
   // Goal Form
   let targetInput = $state(100000000);
@@ -24,15 +39,417 @@
   let startDateInput = $state(new Date().toISOString().split("T")[0]);
   let goalErrorMsg = $state("");
 
-  // Transaction Form
-  let txMonth = $state(new Date().toISOString().slice(0, 7) + "-01");
+  // Create Transaction Form
+  let txMonth = $state(new Date().toISOString().slice(0, 10));
   let txTarget = $state(0);
   let txActual = $state(0);
+  let txDepositType = $state<
+    "mandatory" | "extra" | "investment_gain" | "investment_loss"
+  >("mandatory");
+  let txInstrument = $state<
+    "bank" | "gold" | "mutual_fund" | "deposit" | "cash" | "other"
+  >("bank");
   let txNotes = $state("");
   let txErrorMsg = $state("");
 
+  // Edit Transaction Form
+  let editTxId = $state("");
+  let editTxMonth = $state("");
+  let editTxTarget = $state(0);
+  let editTxActual = $state(0);
+  let editTxDepositType = $state<
+    "mandatory" | "extra" | "investment_gain" | "investment_loss"
+  >("mandatory");
+  let editTxInstrument = $state<
+    "bank" | "gold" | "mutual_fund" | "deposit" | "cash" | "other"
+  >("bank");
+  let editTxNotes = $state("");
+  let editTxErrorMsg = $state("");
+
+  // Delete Transaction Target
+  let deletingTx = $state<any>(null);
+
+  // Active Month Filter for Mandatory Tracker (defaults to current month: YYYY-MM)
+  let activeMonthFilter = $state(new Date().toISOString().slice(0, 7));
+
+  // Filter & Search in Table
+  let tableFilterType = $state<string>("all");
+  let tableFilterInstrument = $state<string>("all");
+
   let isSubmitting = $state(false);
 
+  // Tooltip state for SVG Line Chart
+  let hoveredPoint = $state<{
+    x: number;
+    y: number;
+    monthLabel: string;
+    actualVal: number | null;
+    projectedVal: number | null;
+    idealVal: number;
+    deviation: number | null;
+    isProjected: boolean;
+  } | null>(null);
+
+  // Derived: Monthly mandatory calculations for selected month
+  const monthlyTracker = $derived.by(() => {
+    if (!goalData?.goal) return null;
+    const targetWajib =
+      goalData.goal.monthlyTarget ||
+      goalData.calculation?.requiredMonthlySaving ||
+      0;
+    const allTxs = goalData.transactions || [];
+
+    // Filter txs in activeMonthFilter (format 'YYYY-MM')
+    const monthTxs = allTxs.filter((t: any) => {
+      const d =
+        typeof t.transactionMonth === "string"
+          ? t.transactionMonth.slice(0, 7)
+          : new Date(t.transactionMonth).toISOString().slice(0, 7);
+      return d === activeMonthFilter;
+    });
+
+    const mandatoryTxs = monthTxs.filter(
+      (t: any) => t.depositType === "mandatory",
+    );
+    const extraTxs = monthTxs.filter((t: any) => t.depositType !== "mandatory");
+
+    const mandatoryDeposited = mandatoryTxs.reduce(
+      (sum: number, t: any) => sum + Number(t.actualAmount),
+      0,
+    );
+    const extraDeposited = extraTxs.reduce((sum: number, t: any) => {
+      const amt = Number(t.actualAmount);
+      return t.depositType === "investment_loss" ? sum - amt : sum + amt;
+    }, 0);
+
+    const mandatoryRemaining = Math.max(0, targetWajib - mandatoryDeposited);
+    const isFulfilled = mandatoryDeposited >= targetWajib;
+    const percent =
+      targetWajib > 0
+        ? Math.min(100, Math.round((mandatoryDeposited / targetWajib) * 100))
+        : 100;
+
+    // Kelebihan tabungan wajib + pemasukan lain/extra
+    const mandatoryOverflow = Math.max(0, mandatoryDeposited - targetWajib);
+    const totalExtraSurplus = mandatoryOverflow + extraDeposited;
+
+    return {
+      targetWajib,
+      mandatoryDeposited,
+      mandatoryRemaining,
+      isFulfilled,
+      percent,
+      totalExtraSurplus,
+      monthTxsCount: monthTxs.length,
+      mandatoryTxsCount: mandatoryTxs.length,
+      extraTxsCount: extraTxs.length,
+    };
+  });
+
+  // Derived: Asset Portfolio Distribution
+  const portfolio = $derived.by(() => {
+    if (!goalData?.transactions) {
+      return { total: 0, items: [] };
+    }
+    const balances: Record<string, number> = {
+      bank: 0,
+      gold: 0,
+      mutual_fund: 0,
+      deposit: 0,
+      cash: 0,
+      other: 0,
+    };
+
+    for (const tx of goalData.transactions) {
+      const inst = tx.instrument || "bank";
+      const amt = Number(tx.actualAmount) || 0;
+      if (tx.depositType === "investment_loss") {
+        balances[inst] = (balances[inst] || 0) - amt;
+      } else {
+        balances[inst] = (balances[inst] || 0) + amt;
+      }
+    }
+
+    const total = Object.values(balances).reduce(
+      (sum, v) => sum + Math.max(0, v),
+      0,
+    );
+
+    const meta: Record<
+      string,
+      { label: string; color: string; bg: string; border: string }
+    > = {
+      bank: {
+        label: "Rekening Bank",
+        color: "text-stone-800",
+        bg: "bg-stone-800",
+        border: "border-stone-800",
+      },
+      gold: {
+        label: "Emas Batangan",
+        color: "text-amber-600",
+        bg: "bg-amber-500",
+        border: "border-amber-400",
+      },
+      mutual_fund: {
+        label: "Reksadana (RDPU/RDPT)",
+        color: "text-emerald-700",
+        bg: "bg-emerald-600",
+        border: "border-emerald-500",
+      },
+      deposit: {
+        label: "Deposito Berjangka",
+        color: "text-sky-700",
+        bg: "bg-sky-500",
+        border: "border-sky-400",
+      },
+      cash: {
+        label: "Uang Kas / Tunai",
+        color: "text-violet-700",
+        bg: "bg-violet-500",
+        border: "border-violet-400",
+      },
+      other: {
+        label: "Lainnya",
+        color: "text-stone-500",
+        bg: "bg-stone-400",
+        border: "border-stone-300",
+      },
+    };
+
+    const items = Object.entries(balances)
+      .map(([key, val]) => {
+        const safeVal = Math.max(0, val);
+        const pct = total > 0 ? (safeVal / total) * 100 : 0;
+        return {
+          key,
+          amount: safeVal,
+          percentage: pct,
+          ...meta[key],
+        };
+      })
+      .filter(
+        (i) => i.amount > 0 || ["bank", "gold", "mutual_fund"].includes(i.key),
+      );
+
+    return { total, items };
+  });
+
+  // Derived: Projection Line Chart Coordinates and Points
+  const chartData = $derived.by(() => {
+    if (!goalData?.goal) return null;
+
+    const startStr =
+      typeof goalData.goal.startDate === "string"
+        ? goalData.goal.startDate.slice(0, 7)
+        : new Date(goalData.goal.startDate).toISOString().slice(0, 7);
+
+    const weddingStr = goalData.weddingDate
+      ? typeof goalData.weddingDate === "string"
+        ? goalData.weddingDate.slice(0, 7)
+        : new Date(goalData.weddingDate).toISOString().slice(0, 7)
+      : "2027-07";
+
+    const allTxs = goalData.transactions || [];
+
+    // Generate month timeline from start to wedding
+    const timeline: string[] = [];
+    const [startYear, startMonth] = startStr.split("-").map(Number);
+    const [endYear, endMonth] = weddingStr.split("-").map(Number);
+
+    let curY = startYear;
+    let curM = startMonth;
+    while (curY < endYear || (curY === endYear && curM <= endMonth)) {
+      timeline.push(`${curY}-${String(curM).padStart(2, "0")}`);
+      curM++;
+      if (curM > 12) {
+        curM = 1;
+        curY++;
+      }
+    }
+
+    if (timeline.length < 2) {
+      timeline.push(`${curY}-${String(curM).padStart(2, "0")}`);
+    }
+
+    const totalTarget = goalData.goal.savingsTarget || 100000000;
+    const avgMonthly =
+      goalData.calculation?.averageMonthlySaving ||
+      goalData.goal.monthlyTarget ||
+      6000000;
+    const currentActualTotal = goalData.goal.currentSavings || 0;
+
+    // Find the latest month that has actual transactions recorded
+    let latestTxMonth = startStr;
+    for (const t of allTxs) {
+      const d =
+        typeof t.transactionMonth === "string"
+          ? t.transactionMonth.slice(0, 7)
+          : new Date(t.transactionMonth).toISOString().slice(0, 7);
+      if (d > latestTxMonth) latestTxMonth = d;
+    }
+
+    // Chart dimensions
+    const svgWidth = 840;
+    const svgHeight = 280;
+    const padLeft = 70;
+    const padRight = 30;
+    const padTop = 30;
+    const padBottom = 45;
+    const plotWidth = svgWidth - padLeft - padRight;
+    const plotHeight = svgHeight - padTop - padBottom;
+
+    // Build cumulative data points
+    let runningActual = 0;
+    let hasActualData = true;
+
+    const points = timeline.map((mStr, idx) => {
+      const [y, m] = mStr.split("-").map(Number);
+      const dateObj = new Date(y, m - 1, 1);
+      const monthLabel = dateObj.toLocaleDateString("id-ID", {
+        month: "short",
+        year: "2-digit",
+      });
+
+      // Ideal benchmark: linear progression towards totalTarget
+      const idealVal = Math.round((totalTarget / (timeline.length - 1)) * idx);
+
+      // Actual cumulative calculation
+      let actualVal: number | null = null;
+      let projectedVal: number | null = null;
+
+      if (mStr <= latestTxMonth) {
+        // Compute cumulative from all txs up to this month
+        const txsUpToNow = allTxs.filter((t: any) => {
+          const d =
+            typeof t.transactionMonth === "string"
+              ? t.transactionMonth.slice(0, 7)
+              : new Date(t.transactionMonth).toISOString().slice(0, 7);
+          return d <= mStr;
+        });
+        const computedActual = txsUpToNow.reduce((sum: number, t: any) => {
+          const amt = Number(t.actualAmount) || 0;
+          return t.depositType === "investment_loss" ? sum - amt : sum + amt;
+        }, 0);
+        actualVal = computedActual;
+        runningActual = computedActual;
+      } else {
+        // Future projection starting from latest actual month
+        const latestIdx = timeline.indexOf(latestTxMonth);
+        const steps = idx - latestIdx;
+        projectedVal = Math.round(runningActual + avgMonthly * steps);
+      }
+
+      // If at the transition point, connect projected
+      if (mStr === latestTxMonth) {
+        projectedVal = actualVal;
+      }
+
+      const x = padLeft + (idx / (timeline.length - 1)) * plotWidth;
+
+      return {
+        idx,
+        monthStr: mStr,
+        monthLabel,
+        x,
+        idealVal,
+        actualVal,
+        projectedVal,
+        isLatestActual: mStr === latestTxMonth,
+      };
+    });
+
+    // Calculate maximum Y scale
+    const allVals = points.flatMap((p) => [
+      p.idealVal,
+      p.actualVal ?? 0,
+      p.projectedVal ?? 0,
+    ]);
+    const maxVal = Math.max(totalTarget, ...allVals) * 1.08;
+
+    const getY = (val: number) =>
+      padTop + plotHeight - (val / maxVal) * plotHeight;
+
+    // Generate Path strings
+    // 1. Ideal line
+    const idealPath = points
+      .map(
+        (p, i) =>
+          `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${getY(p.idealVal).toFixed(1)}`,
+      )
+      .join(" ");
+
+    // 2. Actual line
+    const actualPoints = points.filter((p) => p.actualVal !== null);
+    const actualPath = actualPoints
+      .map(
+        (p, i) =>
+          `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${getY(p.actualVal!).toFixed(1)}`,
+      )
+      .join(" ");
+
+    // 3. Actual area fill
+    let actualAreaPath = "";
+    if (actualPoints.length > 0) {
+      const firstX = actualPoints[0].x;
+      const lastX = actualPoints[actualPoints.length - 1].x;
+      const bottomY = padTop + plotHeight;
+      actualAreaPath = `${actualPath} L ${lastX.toFixed(1)} ${bottomY.toFixed(1)} L ${firstX.toFixed(1)} ${bottomY.toFixed(1)} Z`;
+    }
+
+    // 4. Projected line
+    const projPoints = points.filter((p) => p.projectedVal !== null);
+    const projectedPath = projPoints
+      .map(
+        (p, i) =>
+          `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${getY(p.projectedVal!).toFixed(1)}`,
+      )
+      .join(" ");
+
+    // Gridlines at 0%, 25%, 50%, 75%, 100% of maxVal
+    const gridTiers = [0, 0.25, 0.5, 0.75, 1].map((pct) => {
+      const val = Math.round(maxVal * pct);
+      return { val, y: getY(val) };
+    });
+
+    return {
+      svgWidth,
+      svgHeight,
+      padLeft,
+      padTop,
+      padBottom,
+      plotWidth,
+      plotHeight,
+      points,
+      actualPoints,
+      projPoints,
+      idealPath,
+      actualPath,
+      actualAreaPath,
+      projectedPath,
+      gridTiers,
+      maxVal,
+      getY,
+      latestTxMonth,
+    };
+  });
+
+  // Derived: Filtered transactions table
+  const filteredTransactions = $derived.by(() => {
+    if (!goalData?.transactions) return [];
+    return goalData.transactions.filter((tx: any) => {
+      if (tableFilterType !== "all" && tx.depositType !== tableFilterType)
+        return false;
+      if (
+        tableFilterInstrument !== "all" &&
+        tx.instrument !== tableFilterInstrument
+      )
+        return false;
+      return true;
+    });
+  });
+
+  // Action: Save Goal
   async function handleSaveGoal(e: SubmitEvent) {
     e.preventDefault();
     isSubmitting = true;
@@ -64,6 +481,7 @@
     }
   }
 
+  // Action: Create Transaction
   async function handleSaveTx(e: SubmitEvent) {
     e.preventDefault();
     isSubmitting = true;
@@ -78,6 +496,8 @@
             transactionMonth: txMonth,
             targetAmount: Number(txTarget),
             actualAmount: Number(txActual),
+            depositType: txDepositType,
+            instrument: txInstrument,
             notes: txNotes || undefined,
           }),
         },
@@ -99,32 +519,153 @@
       isSubmitting = false;
     }
   }
+
+  // Action: Edit Transaction
+  function openEditModal(tx: any) {
+    editTxId = tx.id;
+    editTxMonth =
+      typeof tx.transactionMonth === "string"
+        ? tx.transactionMonth.split("T")[0]
+        : new Date(tx.transactionMonth).toISOString().split("T")[0];
+    editTxTarget = tx.targetAmount;
+    editTxActual = tx.actualAmount;
+    editTxDepositType = tx.depositType || "mandatory";
+    editTxInstrument = tx.instrument || "bank";
+    editTxNotes = tx.notes || "";
+    editTxErrorMsg = "";
+    showEditModal = true;
+  }
+
+  async function handleUpdateTx(e: SubmitEvent) {
+    e.preventDefault();
+    isSubmitting = true;
+    editTxErrorMsg = "";
+    try {
+      const res = await fetch(
+        `/api/weddings/${data.weddingId}/savings/transactions/${editTxId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            transactionMonth: editTxMonth,
+            targetAmount: Number(editTxTarget),
+            actualAmount: Number(editTxActual),
+            depositType: editTxDepositType,
+            instrument: editTxInstrument,
+            notes: editTxNotes || undefined,
+          }),
+        },
+      );
+      const json = await res.json().catch(() => null);
+      if (res.ok && !json?.error) {
+        showEditModal = false;
+        await invalidateAll();
+      } else {
+        editTxErrorMsg =
+          json?.error?.message ||
+          (json?.error?.details && json?.error?.details[0]?.message) ||
+          "Gagal memperbarui transaksi";
+      }
+    } catch (err: any) {
+      editTxErrorMsg =
+        err?.message || "Terjadi kesalahan saat memperbarui transaksi";
+    } finally {
+      isSubmitting = false;
+    }
+  }
+
+  // Action: Delete Transaction
+  function openDeleteModal(tx: any) {
+    deletingTx = tx;
+    showDeleteModal = true;
+  }
+
+  async function confirmDeleteTx() {
+    if (!deletingTx) return;
+    isSubmitting = true;
+    try {
+      const res = await fetch(
+        `/api/weddings/${data.weddingId}/savings/transactions/${deletingTx.id}`,
+        {
+          method: "DELETE",
+        },
+      );
+      if (res.ok) {
+        showDeleteModal = false;
+        deletingTx = null;
+        await invalidateAll();
+      }
+    } catch (err) {
+      console.error("Gagal menghapus transaksi", err);
+    } finally {
+      isSubmitting = false;
+    }
+  }
+
+  // Helper labels for instruments and types
+  const instrumentLabels: Record<string, string> = {
+    bank: "Rekening Bank",
+    gold: "Emas Batangan",
+    mutual_fund: "Reksadana",
+    deposit: "Deposito",
+    cash: "Kas / Tunai",
+    other: "Lainnya",
+  };
+
+  const depositTypeBadges: Record<string, { label: string; class: string }> = {
+    mandatory: {
+      label: "Cicilan Wajib",
+      class: "bg-stone-100 text-stone-800 border-stone-200",
+    },
+    extra: {
+      label: "Pemasukan Lain",
+      class: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    },
+    investment_gain: {
+      label: "Apresiasi Nilai (Gain)",
+      class: "bg-teal-50 text-teal-800 border-teal-200",
+    },
+    investment_loss: {
+      label: "Koreksi Nilai (Loss)",
+      class: "bg-rose-50 text-rose-800 border-rose-200",
+    },
+  };
 </script>
 
-<div class="space-y-6">
+<div class="space-y-6 max-w-7xl mx-auto pb-16">
   <!-- Header -->
   <div
-    class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+    class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-stone-200 shadow-2xs"
   >
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-stone-900">
+      <div
+        class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[11px] font-medium mb-1.5"
+      >
+        <Target class="w-3.5 h-3.5 text-stone-600" />
+        <span>Manajemen Tabungan Pernikahan</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
         Perencanaan Tabungan & Target Bulanan
       </h1>
       <p class="text-xs text-stone-500 mt-1">
-        Simulasi proyeksi dan pelacak deviasi tabungan menuju hari pernikahan
+        Simulasi proyeksi, cicilan tabungan wajib berkala, dan pelacak
+        portofolio aset pernikahan
       </p>
     </div>
 
-    <div class="flex space-x-2">
+    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
       <button
         onclick={() => {
           if (goalData?.goal) {
             targetInput = goalData.goal.savingsTarget;
             currentInput = goalData.goal.currentSavings;
             if (goalData.goal.startDate) {
-              startDateInput = typeof goalData.goal.startDate === "string"
-                ? goalData.goal.startDate.split("T")[0]
-                : new Date(goalData.goal.startDate).toISOString().split("T")[0];
+              startDateInput =
+                typeof goalData.goal.startDate === "string"
+                  ? goalData.goal.startDate.split("T")[0]
+                  : new Date(goalData.goal.startDate)
+                      .toISOString()
+                      .split("T")[0];
             }
           }
           goalErrorMsg = "";
@@ -135,25 +676,59 @@
         <Settings class="w-3.5 h-3.5 text-stone-500" />
         <span>{goalData?.goal ? "Ubah Target" : "Atur Target"}</span>
       </button>
+
       {#if goalData?.goal}
+        <!-- Tombol Penyesuaian Nilai Investasi (Emas & Reksadana) -->
         <button
           onclick={() => {
-            txTarget = goalData.calculation?.requiredMonthlySaving || 5000000;
-            txActual = txTarget;
+            txTarget = 0;
+            txActual = 500000;
+            txDepositType = "investment_gain";
+            txInstrument = "gold";
+            txNotes = "Penyesuaian kenaikan harga pasar Emas Antam";
+            txMonth = new Date().toISOString().split("T")[0];
+            txErrorMsg = "";
+            showTxModal = true;
+          }}
+          class="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900 hover:bg-amber-100 rounded-lg shadow-2xs transition-colors cursor-pointer"
+          title="Catat kenaikan atau penurunan nilai investasi emas & reksadana"
+        >
+          <Sparkles class="w-3.5 h-3.5 text-amber-700" />
+          <span>Sesuaikan Nilai Pasar</span>
+        </button>
+
+        <!-- Tombol Catat Setoran / Cicilan -->
+        <button
+          onclick={() => {
+            txTarget = monthlyTracker?.targetWajib || 6000000;
+            txActual = monthlyTracker
+              ? monthlyTracker.mandatoryRemaining > 0
+                ? monthlyTracker.mandatoryRemaining
+                : 2000000
+              : 6000000;
+            txDepositType =
+              monthlyTracker && monthlyTracker.isFulfilled
+                ? "extra"
+                : "mandatory";
+            txInstrument = "bank";
+            txNotes = "";
+            txMonth = new Date().toISOString().split("T")[0];
+            txErrorMsg = "";
             showTxModal = true;
           }}
           class="inline-flex items-center gap-1.5 px-4 py-2 bg-stone-900 hover:bg-stone-800 text-xs font-semibold text-white rounded-lg shadow-2xs transition-colors cursor-pointer"
         >
           <Plus class="w-3.5 h-3.5" />
-          <span>Catat Tabungan Bulan Ini</span>
+          <span>Catat Setoran / Cicilan</span>
         </button>
       {/if}
     </div>
   </div>
 
   {#if !goalData?.goal}
+    <!-- Blank State -->
     <div
-      class="bg-white rounded-xl p-10 text-center border border-stone-200 max-w-lg mx-auto shadow-2xs"
+      class="bg-white rounded-xl p-12 text-center border border-stone-200 max-w-lg mx-auto shadow-2xs"
     >
       <div
         class="w-12 h-12 rounded-xl bg-stone-100 flex items-center justify-center text-stone-600 mx-auto mb-3"
@@ -161,28 +736,230 @@
         <Target class="w-6 h-6" />
       </div>
       <h2 class="text-base font-bold text-stone-900">
-        Target Tabungan Belum Ditentukan
+        Target Tabungan Belum Dikonfigurasi
       </h2>
-      <p class="text-xs text-stone-500 mt-1.5 mb-6">
+      <p class="text-xs text-stone-500 mt-1.5 mb-6 leading-relaxed">
         Tentukan target total dana yang ingin dikumpulkan dan sistem akan
-        memproyeksikan target bulanan secara otomatis.
+        memproyeksikan tabungan wajib bulanan serta jalur pencapaian secara
+        otomatis.
       </p>
       <button
-        onclick={() => { goalErrorMsg = ""; showGoalModal = true; }}
+        onclick={() => {
+          goalErrorMsg = "";
+          showGoalModal = true;
+        }}
         class="px-5 py-2.5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg shadow-xs cursor-pointer inline-flex items-center gap-1.5"
       >
         <Plus class="w-4 h-4" />
-        <span>Tentukan Target Tabungan</span>
+        <span>Tentukan Target Tabungan Sekarang</span>
       </button>
     </div>
   {:else}
     {@const calc = goalData.calculation}
 
-    <!-- Metric Grid -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <!-- 1. WIDGET TABUNGAN WAJIB BULANAN (Permintaan #1 & #2) -->
+    <div
+      class="bg-white rounded-xl border border-stone-200 shadow-2xs p-5 space-y-4"
+    >
+      <div
+        class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 pb-3 border-b border-stone-100"
+      >
+        <div class="flex items-center gap-2.5">
+          <div
+            class="w-8 h-8 rounded-lg bg-stone-100 flex items-center justify-center text-stone-700"
+          >
+            <Calendar class="w-4 h-4" />
+          </div>
+          <div>
+            <h2
+              class="font-bold text-sm text-stone-900 flex items-center gap-2"
+            >
+              Kewajiban Tabungan Bulanan
+              {#if monthlyTracker?.isFulfilled}
+                <span
+                  class="px-2 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-800 rounded-full inline-flex items-center gap-1"
+                >
+                  <CheckCircle2 class="w-3 h-3 text-emerald-600" />
+                  Target Wajib Lunas
+                </span>
+              {:else}
+                <span
+                  class="px-2 py-0.5 text-[10px] font-semibold bg-amber-100 text-amber-800 rounded-full"
+                >
+                  Perlu Dicicil
+                </span>
+              {/if}
+            </h2>
+            <p class="text-[11px] text-stone-500 mt-0.5">
+              Setoran wajib per bulan dapat dicicil berkali-kali sampai batas
+              jatuh tempo akhir bulan.
+            </p>
+          </div>
+        </div>
+
+        <!-- Month Filter Selector -->
+        <div class="flex items-center gap-2">
+          <label for="monthFilter" class="text-xs text-stone-500 font-medium"
+            >Bulan:</label
+          >
+          <input
+            id="monthFilter"
+            type="month"
+            bind:value={activeMonthFilter}
+            class="px-2.5 py-1.5 text-xs font-medium border border-stone-300 rounded-lg bg-stone-50 focus:bg-white text-stone-800 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      {#if monthlyTracker}
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <!-- Col 1: Target Wajib Bulan Ini -->
+          <div class="p-3.5 bg-stone-50 rounded-lg border border-stone-100">
+            <span class="text-[11px] font-medium text-stone-500 block"
+              >Target Tabungan Wajib</span
+            >
+            <span
+              class="text-base font-bold text-stone-900 block mt-1 tabular-nums"
+            >
+              {formatRupiah(monthlyTracker.targetWajib)}
+            </span>
+            <span class="text-[10px] text-stone-400 mt-0.5 block"
+              >Kewajiban per bulan</span
+            >
+          </div>
+
+          <!-- Col 2: Realisasi Terkumpul -->
+          <div class="p-3.5 bg-stone-50 rounded-lg border border-stone-100">
+            <span class="text-[11px] font-medium text-emerald-700 block"
+              >Terkumpul Bulan Ini</span
+            >
+            <span
+              class="text-base font-bold text-emerald-700 block mt-1 tabular-nums"
+            >
+              {formatRupiah(monthlyTracker.mandatoryDeposited)}
+            </span>
+            <span class="text-[10px] text-stone-500 mt-0.5 block font-medium">
+              {monthlyTracker.percent}% dari target ({monthlyTracker.mandatoryTxsCount}
+              kali setor)
+            </span>
+          </div>
+
+          <!-- Col 3: Sisa Kewajiban -->
+          <div class="p-3.5 bg-stone-50 rounded-lg border border-stone-100">
+            <span
+              class="text-[11px] font-medium {monthlyTracker.mandatoryRemaining >
+              0
+                ? 'text-amber-700'
+                : 'text-stone-500'} block"
+            >
+              Sisa Kewajiban Bulan Ini
+            </span>
+            <span
+              class="text-base font-bold {monthlyTracker.mandatoryRemaining > 0
+                ? 'text-amber-700'
+                : 'text-stone-900'} block mt-1 tabular-nums"
+            >
+              {monthlyTracker.mandatoryRemaining > 0
+                ? formatRupiah(monthlyTracker.mandatoryRemaining)
+                : "Rp 0 (Lunas!)"}
+            </span>
+            <span class="text-[10px] text-stone-400 mt-0.5 block">
+              {monthlyTracker.mandatoryRemaining > 0
+                ? "Bisa dicicil kapan saja"
+                : "Target wajib terpenuhi"}
+            </span>
+          </div>
+
+          <!-- Col 4: Aksi Cepat Cicil -->
+          <div
+            class="p-3.5 bg-stone-50 rounded-lg border border-stone-100 flex flex-col justify-center gap-2"
+          >
+            {#if monthlyTracker.mandatoryRemaining > 0}
+              <button
+                onclick={() => {
+                  txTarget = monthlyTracker.targetWajib;
+                  txActual = monthlyTracker.mandatoryRemaining;
+                  txDepositType = "mandatory";
+                  txInstrument = "bank";
+                  txNotes = `Cicilan tabungan wajib bulan ${activeMonthFilter}`;
+                  txMonth = `${activeMonthFilter}-01`;
+                  txErrorMsg = "";
+                  showTxModal = true;
+                }}
+                class="w-full py-2 px-3 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                <Plus class="w-3.5 h-3.5" />
+                <span>+ Cicil Tabungan Wajib</span>
+              </button>
+            {:else}
+              <button
+                onclick={() => {
+                  txTarget = 0;
+                  txActual = 1000000;
+                  txDepositType = "extra";
+                  txInstrument = "bank";
+                  txNotes = "Pemasukan tambahan / bonus";
+                  txMonth = `${activeMonthFilter}-01`;
+                  txErrorMsg = "";
+                  showTxModal = true;
+                }}
+                class="w-full py-2 px-3 bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                <Sparkles class="w-3.5 h-3.5" />
+                <span>+ Pemasukan Lain / Bonus</span>
+              </button>
+            {/if}
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-xs text-stone-500 font-medium">
+            <span>Kemajuan Tabungan Wajib: {monthlyTracker.percent}%</span>
+            <span>Target: {formatRupiah(monthlyTracker.targetWajib)}</span>
+          </div>
+          <div class="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
+            <div
+              class="h-full rounded-full transition-all duration-500 {monthlyTracker.isFulfilled
+                ? 'bg-emerald-600'
+                : 'bg-amber-500'}"
+              style="width: {monthlyTracker.percent}%"
+            ></div>
+          </div>
+        </div>
+
+        <!-- Highlight Kelebihan / Pemasukan Tambahan (Permintaan #2) -->
+        {#if monthlyTracker.totalExtraSurplus > 0}
+          <div
+            class="p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-lg flex items-start gap-2.5"
+          >
+            <CheckCircle2 class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+            <div class="text-xs">
+              <span class="font-bold text-emerald-900">
+                Pemasukan Tambahan / Surplus Bulan Ini: +{formatRupiah(
+                  monthlyTracker.totalExtraSurplus,
+                )}
+              </span>
+              <p class="text-emerald-800/90 mt-0.5">
+                Kebutuhan tabungan wajib bulan ini sudah terpenuhi. Seluruh
+                kelebihan setoran dicatat sebagai <strong
+                  >pemasukan tambahan / tabungan sukarela</strong
+                > yang langsung mempercepat target total pernikahan, tanpa mengurangi
+                kewajiban menabung di bulan berikutnya.
+              </p>
+            </div>
+          </div>
+        {/if}
+      {/if}
+    </div>
+
+    <!-- 2. METRIC KPI CARDS -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
-        <div class="text-[11px] text-stone-500">Target Total</div>
-        <div class="text-base font-bold text-stone-900 mt-1 tabular-nums">
+        <div class="text-[11px] text-stone-500 font-medium">
+          Target Total Dana
+        </div>
+        <div class="text-lg font-bold text-stone-900 mt-1 tabular-nums">
           {formatRupiah(calc.savingsTarget)}
         </div>
         <div class="text-[10px] text-stone-400 mt-0.5">
@@ -192,25 +969,27 @@
 
       <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
         <div class="text-[11px] text-emerald-700 font-medium">
-          Terkumpul Saat Ini
+          Total Terkumpul Saat Ini
         </div>
-        <div class="text-base font-bold text-emerald-700 mt-1 tabular-nums">
+        <div class="text-lg font-bold text-emerald-700 mt-1 tabular-nums">
           {formatRupiah(calc.currentSavings)}
         </div>
         <div class="text-[10px] text-stone-400 mt-0.5">
           {calc.savingsTarget > 0
             ? Math.round((calc.currentSavings / calc.savingsTarget) * 100)
-            : 0}% dari target
+            : 0}% dari pagu target
         </div>
       </div>
 
       <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
-        <div class="text-[11px] text-stone-500">Kebutuhan / Bulan</div>
-        <div class="text-base font-bold text-stone-900 mt-1 tabular-nums">
+        <div class="text-[11px] text-stone-500 font-medium">
+          Kebutuhan Rata-Rata / Bulan
+        </div>
+        <div class="text-lg font-bold text-stone-900 mt-1 tabular-nums">
           {formatRupiah(calc.requiredMonthlySaving)}
         </div>
         <div class="text-[10px] text-stone-400 mt-0.5">
-          Sisa waktu: {calc.monthsRemaining} bulan
+          Sisa durasi: {calc.monthsRemaining} bulan ke hari H
         </div>
       </div>
 
@@ -218,19 +997,19 @@
         <div
           class="text-[11px] {calc.projectedShortfall > 0
             ? 'text-rose-700 font-medium'
-            : 'text-stone-500'}"
+            : 'text-stone-500 font-medium'}"
         >
-          Proyeksi Akhir
+          Estimasi Saldo di Hari H
         </div>
         <div
-          class="text-base font-bold {calc.projectedShortfall > 0
+          class="text-lg font-bold {calc.projectedShortfall > 0
             ? 'text-rose-700'
             : 'text-stone-900'} mt-1 tabular-nums"
         >
           {formatRupiah(calc.projectedFinalSavings)}
         </div>
         <div
-          class="text-[10px] font-medium mt-0.5 {calc.projectedShortfall > 0
+          class="text-[10px] font-semibold mt-0.5 {calc.projectedShortfall > 0
             ? 'text-rose-600'
             : 'text-emerald-700'}"
         >
@@ -241,76 +1020,539 @@
       </div>
     </div>
 
-    <!-- Monthly Transactions Table -->
+    <!-- 3. GRAFIK LINE CHART PROYEKSI TABUNGAN (Permintaan #4) -->
+    <div
+      class="bg-white rounded-xl border border-stone-200 shadow-2xs p-5 space-y-4"
+    >
+      <div
+        class="flex flex-col sm:flex-row justify-between sm:items-center gap-3"
+      >
+        <div>
+          <h2 class="font-bold text-sm text-stone-900 flex items-center gap-2">
+            <TrendingUp class="w-4 h-4 text-stone-700" />
+            Grafik Proyeksi Tabungan & Benchmark Menuju Hari Pernikahan
+          </h2>
+          <p class="text-xs text-stone-500 mt-0.5">
+            Perbandingan lintasan target ideal, akumulasi aktual di lapangan,
+            dan simulasi proyeksi saldo di hari H
+          </p>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <div class="flex items-center gap-1.5">
+            <span class="w-3.5 h-0.5 border-t-2 border-dashed border-stone-400"
+            ></span>
+            <span class="text-stone-500 text-[11px]"
+              >Target Ideal Benchmark</span
+            >
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3.5 h-1 bg-emerald-600 rounded-full"></span>
+            <span class="text-stone-700 font-medium text-[11px]"
+              >Realisasi Aktual</span
+            >
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3.5 h-0.5 border-t-2 border-dashed border-amber-500"
+            ></span>
+            <span class="text-amber-800 font-medium text-[11px]"
+              >Proyeksi Tren Masa Depan</span
+            >
+          </div>
+        </div>
+      </div>
+
+      {#if chartData}
+        <!-- Interactive SVG Line Chart -->
+        <div
+          class="relative w-full overflow-x-auto bg-stone-50/50 rounded-lg p-2 border border-stone-100"
+        >
+          <svg
+            viewBox="0 0 {chartData.svgWidth} {chartData.svgHeight}"
+            class="w-full min-w-[700px] h-[260px] overflow-visible select-none"
+          >
+            <defs>
+              <linearGradient id="actualGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#059669" stop-opacity="0.25" />
+                <stop offset="100%" stop-color="#059669" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+
+            <!-- Horizontal Gridlines & Y-Axis Labels -->
+            {#each chartData.gridTiers as tier}
+              <line
+                x1={chartData.padLeft}
+                y1={tier.y}
+                x2={chartData.svgWidth - 30}
+                y2={tier.y}
+                stroke="#e7e5e4"
+                stroke-dasharray="3,3"
+                stroke-width="1"
+              />
+              <text
+                x={chartData.padLeft - 8}
+                y={tier.y + 4}
+                font-size="10"
+                text-anchor="end"
+                fill="#78716c"
+                font-family="monospace"
+              >
+                {tier.val >= 1000000
+                  ? `${Math.round(tier.val / 1000000)} Jt`
+                  : formatRupiah(tier.val)}
+              </text>
+            {/each}
+
+            <!-- 1. Ideal Target Benchmark Line (Gray dashed) -->
+            <path
+              d={chartData.idealPath}
+              fill="none"
+              stroke="#a8a29e"
+              stroke-width="2"
+              stroke-dasharray="5,4"
+            />
+
+            <!-- 2. Actual Realized Area Gradient Fill -->
+            {#if chartData.actualAreaPath}
+              <path d={chartData.actualAreaPath} fill="url(#actualGradient)" />
+            {/if}
+
+            <!-- 3. Actual Realized Line (Solid Emerald) -->
+            <path
+              d={chartData.actualPath}
+              fill="none"
+              stroke="#059669"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+
+            <!-- 4. Future Projection Line (Amber dashed) -->
+            <path
+              d={chartData.projectedPath}
+              fill="none"
+              stroke="#d97706"
+              stroke-width="2.5"
+              stroke-dasharray="6,4"
+              stroke-linecap="round"
+            />
+
+            <!-- X-Axis Labels -->
+            {#each chartData.points as pt}
+              <text
+                x={pt.x}
+                y={chartData.svgHeight - 12}
+                font-size="10"
+                text-anchor="middle"
+                fill={pt.monthStr === activeMonthFilter ? "#1c1917" : "#78716c"}
+                font-weight={pt.monthStr === activeMonthFilter ? "700" : "500"}
+              >
+                {pt.monthLabel}
+              </text>
+            {/each}
+
+            <!-- Dots & Interactive Touchpoints -->
+            {#each chartData.points as pt}
+              {@const isProj = pt.actualVal === null}
+              {@const displayVal = pt.actualVal ?? pt.projectedVal ?? 0}
+              {@const dotY = chartData.getY(displayVal)}
+              {@const dev = displayVal - pt.idealVal}
+
+              <!-- Visual Dot -->
+              <circle
+                cx={pt.x}
+                cy={dotY}
+                r={pt.monthStr === activeMonthFilter ? 5.5 : 4}
+                fill={isProj ? "#d97706" : "#059669"}
+                stroke="#ffffff"
+                stroke-width="2"
+                class="transition-all hover:scale-125 cursor-pointer"
+              />
+
+              <!-- Hit Area for Tooltip -->
+              <!-- svelte-ignore a11y_no_static_element_interactions -->
+              <rect
+                x={pt.x - 20}
+                y={chartData.padTop}
+                width={40}
+                height={chartData.plotHeight}
+                fill="transparent"
+                class="cursor-pointer"
+                onmouseenter={() => {
+                  hoveredPoint = {
+                    x: pt.x,
+                    y: dotY,
+                    monthLabel: pt.monthLabel,
+                    actualVal: pt.actualVal,
+                    projectedVal: pt.projectedVal,
+                    idealVal: pt.idealVal,
+                    deviation: dev,
+                    isProjected: isProj,
+                  };
+                }}
+                onmouseleave={() => {
+                  hoveredPoint = null;
+                }}
+              />
+            {/each}
+          </svg>
+
+          <!-- Floating Tooltip -->
+          {#if hoveredPoint}
+            <div
+              class="absolute z-20 pointer-events-none bg-stone-900 text-white rounded-lg px-3 py-2 text-xs shadow-xl border border-stone-700 min-w-[190px]"
+              style="left: {Math.min(
+                hoveredPoint.x,
+                chartData.svgWidth - 210,
+              )}px; top: {Math.max(10, hoveredPoint.y - 75)}px;"
+            >
+              <div
+                class="font-bold border-b border-stone-700 pb-1 flex justify-between items-center"
+              >
+                <span>{hoveredPoint.monthLabel}</span>
+                <span
+                  class="text-[9px] px-1.5 py-0.2 rounded font-normal {hoveredPoint.isProjected
+                    ? 'bg-amber-900/60 text-amber-200'
+                    : 'bg-emerald-900/60 text-emerald-200'}"
+                >
+                  {hoveredPoint.isProjected ? "Proyeksi" : "Realisasi"}
+                </span>
+              </div>
+              <div class="pt-1.5 space-y-1 text-[11px]">
+                <div class="flex justify-between gap-2">
+                  <span class="text-stone-400"
+                    >{hoveredPoint.isProjected ? "Proyeksi" : "Aktual"}:</span
+                  >
+                  <span class="font-semibold tabular-nums">
+                    {formatRupiah(
+                      (hoveredPoint.actualVal ?? hoveredPoint.projectedVal) ||
+                        0,
+                    )}
+                  </span>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <span class="text-stone-400">Target Ideal:</span>
+                  <span class="text-stone-300 tabular-nums"
+                    >{formatRupiah(hoveredPoint.idealVal)}</span
+                  >
+                </div>
+                <div
+                  class="flex justify-between gap-2 pt-0.5 border-t border-stone-800"
+                >
+                  <span class="text-stone-400">Deviasi:</span>
+                  <span
+                    class="font-bold tabular-nums {hoveredPoint.deviation !==
+                      null && hoveredPoint.deviation >= 0
+                      ? 'text-emerald-400'
+                      : 'text-rose-400'}"
+                  >
+                    {hoveredPoint.deviation !== null &&
+                    hoveredPoint.deviation >= 0
+                      ? `+${formatRupiah(hoveredPoint.deviation)}`
+                      : formatRupiah(hoveredPoint.deviation ?? 0)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          {/if}
+        </div>
+
+        <div
+          class="flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs text-stone-500 pt-1 gap-2"
+        >
+          <div class="flex items-center gap-1.5">
+            <Info class="w-3.5 h-3.5 text-stone-400" />
+            <span>
+              Arah proyeksi dihitung dari rata-rata tabungan aktual: <strong
+                >{formatRupiah(calc.averageMonthlySaving)}/bulan</strong
+              >
+            </span>
+          </div>
+          <div>
+            {#if calc.projectedShortfall > 0}
+              <span
+                class="font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200"
+              >
+                Perlu akselerasi tabungan sebesar {formatRupiah(
+                  Math.ceil(calc.projectedShortfall / calc.monthsRemaining),
+                )}/bln
+              </span>
+            {:else}
+              <span
+                class="font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200"
+              >
+                Lintasan tabungan aman (Surplus {formatRupiah(
+                  calc.projectedSurplus,
+                )} di hari H)
+              </span>
+            {/if}
+          </div>
+        </div>
+      {/if}
+    </div>
+
+    <!-- 4. PORTOFOLIO ASET TABUNGAN: EMAS, REKSADANA & BANK (Permintaan #5) -->
+    <div
+      class="bg-white rounded-xl border border-stone-200 shadow-2xs p-5 space-y-4"
+    >
+      <div
+        class="flex flex-col sm:flex-row justify-between sm:items-center gap-3"
+      >
+        <div>
+          <h2 class="font-bold text-sm text-stone-900 flex items-center gap-2">
+            <Coins class="w-4 h-4 text-amber-600" />
+            Alokasi Portofolio Aset Tabungan (Bank, Emas & Reksadana)
+          </h2>
+          <p class="text-xs text-stone-500 mt-0.5">
+            Diversifikasi instrumen simpanan pernikahan untuk mengoptimalkan
+            imbal hasil dan menjaga likuiditas
+          </p>
+        </div>
+
+        <button
+          onclick={() => {
+            txTarget = 0;
+            txActual = 500000;
+            txDepositType = "investment_gain";
+            txInstrument = "gold";
+            txNotes = "Penyesuaian nilai pasar emas batangan";
+            txMonth = new Date().toISOString().split("T")[0];
+            showTxModal = true;
+          }}
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+        >
+          <Sparkles class="w-3.5 h-3.5 text-amber-600" />
+          <span>Sesuaikan Nilai Pasar (Gain/Loss)</span>
+        </button>
+      </div>
+
+      <!-- Multi-segment Proportional Bar -->
+      <div class="space-y-1.5">
+        <div class="w-full h-3 bg-stone-100 rounded-full overflow-hidden flex">
+          {#each portfolio.items as item}
+            {#if item.percentage > 0}
+              <div
+                class="{item.bg} h-full transition-all duration-300"
+                style="width: {item.percentage}%"
+                title="{item.label}: {formatRupiah(item.amount)} ({Math.round(
+                  item.percentage,
+                )}%)"
+              ></div>
+            {/if}
+          {/each}
+        </div>
+        <div
+          class="flex flex-wrap items-center gap-4 text-xs text-stone-600 pt-1"
+        >
+          {#each portfolio.items as item}
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full {item.bg}"></span>
+              <span class="font-medium text-stone-800">{item.label}:</span>
+              <span class="tabular-nums font-semibold"
+                >{formatRupiah(item.amount)}</span
+              >
+              <span class="text-stone-400 text-[11px]"
+                >({Math.round(item.percentage)}%)</span
+              >
+            </div>
+          {/each}
+        </div>
+      </div>
+
+      <!-- Educational Card: Karakteristik Emas & Reksadana -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+        <div
+          class="p-3.5 rounded-lg bg-amber-50/60 border border-amber-200/80 space-y-1.5"
+        >
+          <div class="flex items-center gap-2 text-amber-900 font-bold text-xs">
+            <Coins class="w-4 h-4 text-amber-600" />
+            <span>Emas Logam Mulia (Antam / Pegadaian)</span>
+          </div>
+          <p class="text-[11px] text-amber-900/80 leading-relaxed">
+            Emas efektif melindungi nilai uang dari inflasi untuk rencana nikah
+            di atas 1-2 tahun. Namun perlu diperhatikan adanya selisih harga
+            jual-kembali (spread buyback). Catat kenaikan atau penurunan harga
+            pasar secara periodik dengan tipe <strong
+              >Apresiasi / Koreksi Nilai</strong
+            > agar saldo selalu akurat.
+          </p>
+        </div>
+
+        <div
+          class="p-3.5 rounded-lg bg-emerald-50/60 border border-emerald-200/80 space-y-1.5"
+        >
+          <div
+            class="flex items-center gap-2 text-emerald-950 font-bold text-xs"
+          >
+            <TrendingUp class="w-4 h-4 text-emerald-700" />
+            <span>Reksadana Pasar Uang (RDPU)</span>
+          </div>
+          <p class="text-[11px] text-emerald-900/80 leading-relaxed">
+            Sangat direkomendasikan untuk tabungan nikah jangka pendek (6-18
+            bulan). Imbal hasil stabil harian (~4-6% p.a.), bebas pajak, risiko
+            penurunan nilai mendekati 0%, serta sangat likuid (bisa dicairkan
+            dalam 1-2 hari kerja saat jatuh tempo pembayaran vendor).
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. TABEL RIWAYAT TRANSAKSI DENGAN EDIT & DELETE (Permintaan #3) -->
     <div
       class="bg-white rounded-xl border border-stone-200 shadow-2xs overflow-hidden"
     >
       <div
-        class="bg-stone-50 px-5 py-3 border-b border-stone-200 flex justify-between items-center"
+        class="bg-stone-50 px-5 py-3.5 border-b border-stone-200 flex flex-col sm:flex-row justify-between sm:items-center gap-3"
       >
-        <h2 class="font-semibold text-xs tracking-tight text-stone-900">
-          Riwayat Setoran & Deviasi Bulanan
-        </h2>
-        <span class="text-xs text-stone-500">
-          Rata-rata menabung: <strong class="text-stone-800 tabular-nums"
-            >{formatRupiah(calc.averageMonthlySaving)}/bln</strong
+        <div>
+          <h2 class="font-bold text-xs tracking-tight text-stone-900 uppercase">
+            Riwayat Setoran, Cicilan & Penyesuaian Nilai
+          </h2>
+          <span class="text-xs text-stone-500">
+            Total {filteredTransactions.length} entri transaksi tercatat
+          </span>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Filter Tipe -->
+          <select
+            bind:value={tableFilterType}
+            class="px-2.5 py-1 text-xs border border-stone-300 rounded-lg bg-white text-stone-700 cursor-pointer"
           >
-        </span>
+            <option value="all">Semua Tipe Setoran</option>
+            <option value="mandatory">Cicilan Wajib</option>
+            <option value="extra">Pemasukan Lain</option>
+            <option value="investment_gain">Gain / Kenaikan Nilai</option>
+            <option value="investment_loss">Loss / Koreksi Nilai</option>
+          </select>
+
+          <!-- Filter Instrumen -->
+          <select
+            bind:value={tableFilterInstrument}
+            class="px-2.5 py-1 text-xs border border-stone-300 rounded-lg bg-white text-stone-700 cursor-pointer"
+          >
+            <option value="all">Semua Instrumen</option>
+            <option value="bank">Rekening Bank</option>
+            <option value="gold">Emas Logam Mulia</option>
+            <option value="mutual_fund">Reksadana</option>
+            <option value="deposit">Deposito</option>
+            <option value="cash">Tunai / Kas</option>
+          </select>
+        </div>
       </div>
 
-      {#if goalData.transactions.length === 0}
-        <div class="p-8 text-center text-xs text-stone-400">
-          Belum ada riwayat setoran bulanan. Klik "Catat Tabungan Bulan Ini"
-          untuk memulai.
+      {#if filteredTransactions.length === 0}
+        <div class="p-10 text-center text-xs text-stone-400">
+          Belum ada transaksi tabungan yang sesuai dengan filter yang dipilih.
         </div>
       {:else}
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead
-              class="bg-stone-50/50 text-stone-500 border-b border-stone-100 uppercase text-[10px]"
+              class="bg-stone-50/60 text-stone-500 border-b border-stone-100 uppercase text-[10px]"
             >
               <tr>
-                <th class="px-5 py-2.5 font-medium">Bulan</th>
-                <th class="px-4 py-2.5 font-medium">Target</th>
-                <th class="px-4 py-2.5 font-medium">Aktual</th>
-                <th class="px-4 py-2.5 font-medium">Deviasi</th>
-                <th class="px-4 py-2.5 font-medium">Keterangan</th>
+                <th class="px-5 py-3 font-semibold">Tanggal & Bulan</th>
+                <th class="px-4 py-3 font-semibold">Instrumen Aset</th>
+                <th class="px-4 py-3 font-semibold">Tipe Setoran</th>
+                <th class="px-4 py-3 font-semibold text-right">Nominal</th>
+                <th class="px-4 py-3 font-semibold">Keterangan / Catatan</th>
+                <th class="px-4 py-3 font-semibold text-center">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-stone-100">
-              {#each goalData.transactions as tx}
-                {@const dev = calculateMonthlyDeviation(
-                  tx.actualAmount,
-                  tx.targetAmount,
-                )}
+              {#each filteredTransactions as tx}
+                {@const badge =
+                  depositTypeBadges[tx.depositType] ||
+                  depositTypeBadges.mandatory}
+                {@const isLoss = tx.depositType === "investment_loss"}
                 <tr class="hover:bg-stone-50/70 transition-colors">
-                  <td class="px-5 py-3 font-medium text-stone-900">
-                    {new Date(tx.transactionMonth).toLocaleDateString("id-ID", {
-                      month: "long",
-                      year: "numeric",
-                    })}
+                  <!-- Tanggal & Bulan -->
+                  <td
+                    class="px-5 py-3 font-medium text-stone-900 whitespace-nowrap"
+                  >
+                    <div class="font-semibold">
+                      {new Date(tx.transactionMonth).toLocaleDateString(
+                        "id-ID",
+                        {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        },
+                      )}
+                    </div>
+                    <span class="text-[10px] text-stone-400">
+                      Bulan: {new Date(tx.transactionMonth).toLocaleDateString(
+                        "id-ID",
+                        { month: "long", year: "numeric" },
+                      )}
+                    </span>
                   </td>
-                  <td class="px-4 py-3 text-stone-500 tabular-nums"
-                    >{formatRupiah(tx.targetAmount)}</td
-                  >
+
+                  <!-- Instrumen -->
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <div
+                      class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-stone-100 text-stone-800 border border-stone-200"
+                    >
+                      {#if tx.instrument === "gold"}
+                        <Coins class="w-3 h-3 text-amber-600" />
+                      {:else if tx.instrument === "mutual_fund"}
+                        <TrendingUp class="w-3 h-3 text-emerald-600" />
+                      {:else if tx.instrument === "deposit"}
+                        <Wallet class="w-3 h-3 text-sky-600" />
+                      {:else}
+                        <Building2 class="w-3 h-3 text-stone-600" />
+                      {/if}
+                      <span>{instrumentLabels[tx.instrument] || "Bank"}</span>
+                    </div>
+                  </td>
+
+                  <!-- Tipe Setoran -->
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <span
+                      class="px-2 py-0.5 rounded text-[10px] font-semibold border {badge.class}"
+                    >
+                      {badge.label}
+                    </span>
+                  </td>
+
+                  <!-- Nominal -->
                   <td
-                    class="px-4 py-3 font-semibold text-stone-900 tabular-nums"
-                    >{formatRupiah(tx.actualAmount)}</td
+                    class="px-4 py-3 font-bold tabular-nums text-right whitespace-nowrap {isLoss
+                      ? 'text-rose-700'
+                      : 'text-emerald-700'}"
                   >
-                  <td
-                    class="px-4 py-3 font-semibold tabular-nums {dev >= 0
-                      ? 'text-emerald-700'
-                      : 'text-rose-700'}"
-                  >
-                    {dev >= 0 ? `+${formatRupiah(dev)}` : formatRupiah(dev)}
-                    {#if dev < 0}
-                      <span
-                        class="text-[9px] ml-1 px-1.5 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded font-medium"
-                        >Di bawah target</span
+                    {isLoss
+                      ? `-${formatRupiah(tx.actualAmount)}`
+                      : `+${formatRupiah(tx.actualAmount)}`}
+                  </td>
+
+                  <!-- Catatan -->
+                  <td class="px-4 py-3 text-stone-600 max-w-xs truncate">
+                    {tx.notes || "-"}
+                  </td>
+
+                  <!-- Aksi: Edit & Hapus (Permintaan #3) -->
+                  <td class="px-4 py-3 text-center whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1">
+                      <button
+                        onclick={() => openEditModal(tx)}
+                        class="p-1 text-stone-500 hover:text-stone-900 hover:bg-stone-100 rounded transition-colors cursor-pointer"
+                        title="Edit transaksi"
                       >
-                    {/if}
+                        <Pencil class="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onclick={() => openDeleteModal(tx)}
+                        class="p-1 text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer"
+                        title="Hapus transaksi"
+                      >
+                        <Trash2 class="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </td>
-                  <td class="px-4 py-3 text-stone-500">{tx.notes || "-"}</td>
                 </tr>
               {/each}
             </tbody>
@@ -321,7 +1563,9 @@
   {/if}
 </div>
 
-<!-- Modal Target Tabungan -->
+<!-- ============================================================ -->
+<!-- MODAL: TARGET TABUNGAN                                       -->
+<!-- ============================================================ -->
 {#if showGoalModal}
   <div
     class="fixed inset-0 bg-stone-900/40 flex items-center justify-center p-4 z-50"
@@ -329,46 +1573,53 @@
     <div
       class="bg-white rounded-xl max-w-sm w-full p-6 space-y-4 shadow-xl border border-stone-200"
     >
-      <h3 class="font-bold text-sm text-stone-900">
-        Konfigurasi Target Tabungan
-      </h3>
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-sm text-stone-900">
+          Konfigurasi Target Tabungan
+        </h3>
+        <button
+          onclick={() => (showGoalModal = false)}
+          class="text-stone-400 hover:text-stone-600 cursor-pointer"
+        >
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+
       {#if goalErrorMsg}
-        <div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
+        <div
+          class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2"
+        >
           <AlertCircle class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
           <span>{goalErrorMsg}</span>
         </div>
       {/if}
+
       <form onsubmit={handleSaveGoal} class="space-y-3">
         <div>
           <label
             for="gTarget"
             class="block text-xs font-medium text-stone-700 mb-1"
-            >Target Total Tabungan (Rp)</label
           >
-          <CurrencyInput
-            id="gTarget"
-            bind:value={targetInput}
-            required
-          />
+            Target Total Tabungan (Rp)
+          </label>
+          <CurrencyInput id="gTarget" bind:value={targetInput} required />
         </div>
         <div>
           <label
             for="gCurrent"
             class="block text-xs font-medium text-stone-700 mb-1"
-            >Saldo Terkumpul Saat Ini (Rp)</label
           >
-          <CurrencyInput
-            id="gCurrent"
-            bind:value={currentInput}
-            required
-          />
+            Saldo Terkumpul Saat Ini (Rp)
+          </label>
+          <CurrencyInput id="gCurrent" bind:value={currentInput} required />
         </div>
         <div>
           <label
             for="gStart"
             class="block text-xs font-medium text-stone-700 mb-1"
-            >Tanggal Mulai Menabung</label
           >
+            Tanggal Mulai Menabung
+          </label>
           <input
             id="gStart"
             type="date"
@@ -381,96 +1632,353 @@
           <button
             type="button"
             onclick={() => (showGoalModal = false)}
-            class="px-3 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200"
-            >Batal</button
+            class="px-3 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200 cursor-pointer"
           >
+            Batal
+          </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            class="px-4 py-1.5 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-lg"
-            >Simpan Target</button
+            class="px-4 py-1.5 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-lg cursor-pointer"
           >
+            Simpan Target
+          </button>
         </div>
       </form>
     </div>
   </div>
 {/if}
 
-<!-- Modal Catat Tabungan Bulanan -->
+<!-- ============================================================ -->
+<!-- MODAL: CATAT SETORAN BARU                                    -->
+<!-- ============================================================ -->
 {#if showTxModal}
+  <div
+    class="fixed inset-0 bg-stone-900/40 flex items-center justify-center p-4 z-50"
+  >
+    <div
+      class="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl border border-stone-200"
+    >
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-sm text-stone-900">
+          Catat Setoran / Penyesuaian Nilai
+        </h3>
+        <button
+          onclick={() => (showTxModal = false)}
+          class="text-stone-400 hover:text-stone-600 cursor-pointer"
+        >
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+
+      {#if txErrorMsg}
+        <div
+          class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2"
+        >
+          <AlertCircle class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+          <span>{txErrorMsg}</span>
+        </div>
+      {/if}
+
+      <form onsubmit={handleSaveTx} class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label
+              for="txType"
+              class="block text-xs font-medium text-stone-700 mb-1"
+            >
+              Tipe Setoran
+            </label>
+            <select
+              id="txType"
+              bind:value={txDepositType}
+              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+            >
+              <option value="mandatory">Cicilan Wajib</option>
+              <option value="extra">Pemasukan Lain / Bonus</option>
+              <option value="investment_gain">Apresiasi Nilai (Gain)</option>
+              <option value="investment_loss">Koreksi Nilai (Loss)</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="txInst"
+              class="block text-xs font-medium text-stone-700 mb-1"
+            >
+              Instrumen Aset
+            </label>
+            <select
+              id="txInst"
+              bind:value={txInstrument}
+              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+            >
+              <option value="bank">Rekening Bank</option>
+              <option value="gold">Emas Batangan</option>
+              <option value="mutual_fund">Reksadana</option>
+              <option value="deposit">Deposito Bank</option>
+              <option value="cash">Tunai / Kas</option>
+              <option value="other">Lainnya</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label
+              for="txM"
+              class="block text-xs font-medium text-stone-700 mb-1"
+            >
+              Tanggal Transaksi
+            </label>
+            <input
+              id="txM"
+              type="date"
+              bind:value={txMonth}
+              required
+              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
+            />
+          </div>
+
+          <div>
+            <label
+              for="txA"
+              class="block text-xs font-medium text-stone-700 mb-1"
+            >
+              Nominal Setor (Rp)
+            </label>
+            <CurrencyInput id="txA" bind:value={txActual} required />
+          </div>
+        </div>
+
+        <div>
+          <label
+            for="txN"
+            class="block text-xs font-medium text-stone-700 mb-1"
+          >
+            Catatan Transaksi
+          </label>
+          <input
+            id="txN"
+            type="text"
+            bind:value={txNotes}
+            placeholder="cth. Cicilan 1 Gaji Oktober / Dividen Reksadana"
+            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
+          />
+        </div>
+
+        <div class="flex justify-end space-x-2 pt-2">
+          <button
+            type="button"
+            onclick={() => (showTxModal = false)}
+            class="px-3 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200 cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            class="px-4 py-1.5 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-lg cursor-pointer"
+          >
+            Simpan Setoran
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+<!-- ============================================================ -->
+<!-- MODAL: EDIT TRANSAKSI (Permintaan #3)                        -->
+<!-- ============================================================ -->
+{#if showEditModal}
+  <div
+    class="fixed inset-0 bg-stone-900/40 flex items-center justify-center p-4 z-50"
+  >
+    <div
+      class="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl border border-stone-200"
+    >
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-sm text-stone-900">Edit Riwayat Setoran</h3>
+        <button
+          onclick={() => (showEditModal = false)}
+          class="text-stone-400 hover:text-stone-600 cursor-pointer"
+        >
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+
+      {#if editTxErrorMsg}
+        <div
+          class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2"
+        >
+          <AlertCircle class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+          <span>{editTxErrorMsg}</span>
+        </div>
+      {/if}
+
+      <form onsubmit={handleUpdateTx} class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label
+              for="eTxType"
+              class="block text-xs font-medium text-stone-700 mb-1"
+            >
+              Tipe Setoran
+            </label>
+            <select
+              id="eTxType"
+              bind:value={editTxDepositType}
+              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+            >
+              <option value="mandatory">Cicilan Wajib</option>
+              <option value="extra">Pemasukan Lain / Bonus</option>
+              <option value="investment_gain">Apresiasi Nilai (Gain)</option>
+              <option value="investment_loss">Koreksi Nilai (Loss)</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="eTxInst"
+              class="block text-xs font-medium text-stone-700 mb-1"
+            >
+              Instrumen Aset
+            </label>
+            <select
+              id="eTxInst"
+              bind:value={editTxInstrument}
+              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+            >
+              <option value="bank">Rekening Bank</option>
+              <option value="gold">Emas Batangan</option>
+              <option value="mutual_fund">Reksadana</option>
+              <option value="deposit">Deposito Bank</option>
+              <option value="cash">Tunai / Kas</option>
+              <option value="other">Lainnya</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label
+              for="eTxM"
+              class="block text-xs font-medium text-stone-700 mb-1"
+            >
+              Tanggal Transaksi
+            </label>
+            <input
+              id="eTxM"
+              type="date"
+              bind:value={editTxMonth}
+              required
+              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
+            />
+          </div>
+
+          <div>
+            <label
+              for="eTxA"
+              class="block text-xs font-medium text-stone-700 mb-1"
+            >
+              Nominal Setor (Rp)
+            </label>
+            <CurrencyInput id="eTxA" bind:value={editTxActual} required />
+          </div>
+        </div>
+
+        <div>
+          <label
+            for="eTxN"
+            class="block text-xs font-medium text-stone-700 mb-1"
+          >
+            Catatan
+          </label>
+          <input
+            id="eTxN"
+            type="text"
+            bind:value={editTxNotes}
+            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
+          />
+        </div>
+
+        <div class="flex justify-end space-x-2 pt-2">
+          <button
+            type="button"
+            onclick={() => (showEditModal = false)}
+            class="px-3 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200 cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            class="px-4 py-1.5 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-lg cursor-pointer"
+          >
+            Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+<!-- ============================================================ -->
+<!-- MODAL: KONFIRMASI HAPUS TRANSAKSI (Permintaan #3)           -->
+<!-- ============================================================ -->
+{#if showDeleteModal && deletingTx}
   <div
     class="fixed inset-0 bg-stone-900/40 flex items-center justify-center p-4 z-50"
   >
     <div
       class="bg-white rounded-xl max-w-sm w-full p-6 space-y-4 shadow-xl border border-stone-200"
     >
-      <h3 class="font-bold text-sm text-stone-900">Catat Tabungan Bulanan</h3>
-      {#if txErrorMsg}
-        <div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
-          <AlertCircle class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-          <span>{txErrorMsg}</span>
-        </div>
-      {/if}
-      <form onsubmit={handleSaveTx} class="space-y-3">
-        <div>
-          <label for="txM" class="block text-xs font-medium text-stone-700 mb-1"
-            >Bulan Transaksi</label
+      <div
+        class="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center mx-auto"
+      >
+        <Trash2 class="w-5 h-5" />
+      </div>
+      <div class="text-center space-y-1">
+        <h3 class="font-bold text-sm text-stone-900">
+          Hapus Transaksi Tabungan?
+        </h3>
+        <p class="text-xs text-stone-500">
+          Setoran sebesar <strong
+            >{formatRupiah(deletingTx.actualAmount)}</strong
           >
-          <input
-            id="txM"
-            type="date"
-            bind:value={txMonth}
-            required
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
-          />
-        </div>
-        <div>
-          <label for="txT" class="block text-xs font-medium text-stone-700 mb-1"
-            >Target Bulan Ini (Rp)</label
-          >
-          <CurrencyInput
-            id="txT"
-            bind:value={txTarget}
-            required
-          />
-        </div>
-        <div>
-          <label for="txA" class="block text-xs font-medium text-stone-700 mb-1"
-            >Jumlah Aktual Ditabung (Rp)</label
-          >
-          <CurrencyInput
-            id="txA"
-            bind:value={txActual}
-            required
-          />
-        </div>
-        <div>
-          <label for="txN" class="block text-xs font-medium text-stone-700 mb-1"
-            >Catatan</label
-          >
-          <input
-            id="txN"
-            type="text"
-            bind:value={txNotes}
-            placeholder="cth. Bonus kantor / THR"
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
-          />
-        </div>
-        <div class="flex justify-end space-x-2 pt-2">
-          <button
-            type="button"
-            onclick={() => (showTxModal = false)}
-            class="px-3 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200"
-            >Batal</button
-          >
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            class="px-4 py-1.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-700 rounded-lg"
-            >Simpan</button
-          >
-        </div>
-      </form>
+          pada tanggal{" "}
+          <strong>
+            {new Date(deletingTx.transactionMonth).toLocaleDateString("id-ID", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+          </strong>{" "}
+          akan dihapus dan saldo tabungan terkumpul akan dihitung ulang secara otomatis.
+        </p>
+      </div>
+
+      <div class="flex justify-end space-x-2 pt-2">
+        <button
+          type="button"
+          onclick={() => {
+            showDeleteModal = false;
+            deletingTx = null;
+          }}
+          class="w-1/2 py-2 text-xs font-medium text-stone-600 rounded-lg border border-stone-200 cursor-pointer hover:bg-stone-50"
+        >
+          Batal
+        </button>
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onclick={confirmDeleteTx}
+          class="w-1/2 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg cursor-pointer"
+        >
+          Hapus Transaksi
+        </button>
+      </div>
     </div>
   </div>
 {/if}

@@ -26,7 +26,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		.select()
 		.from(savingsTransactions)
 		.where(eq(savingsTransactions.savingsGoalId, goal.id))
-		.orderBy(savingsTransactions.transactionMonth);
+		.orderBy(savingsTransactions.transactionMonth, savingsTransactions.createdAt);
 
 	// Ambil wedding date untuk kalkulasi
 	const { weddings } = await import('$lib/server/db/schema');
@@ -45,7 +45,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 			})
 		: null;
 
-	return ok({ goal, transactions: txList, calculation });
+	return ok({ goal, transactions: txList, calculation, weddingDate: wedding?.weddingDate });
 };
 
 const createGoalSchema = z.object({

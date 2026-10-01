@@ -845,13 +845,26 @@ async function seed() {
     updatedAt: new Date(),
   });
 
-  // Monthly transactions from June to October 2026
-  const txs = [
-    { m: '2026-06-01', t: 6000000, a: 7500000, note: 'Gaji Juni + Tabungan awal' },
-    { m: '2026-07-01', t: 6000000, a: 6500000, note: 'Gaji Juli Ahmad & Rossi' },
-    { m: '2026-08-01', t: 6000000, a: 8000000, note: 'Gaji Agustus + Bonus proyek sampingan' },
-    { m: '2026-09-01', t: 6000000, a: 6000000, note: 'Gaji September pas target' },
-    { m: '2026-10-01', t: 6000000, a: 7000000, note: 'Gaji Oktober + Sumbangan keluarga' },
+  // Monthly transactions with multi-deposits per month, instruments and extra income
+  const txs: Array<{
+    m: string;
+    t: number;
+    a: number;
+    type: 'mandatory' | 'extra' | 'investment_gain' | 'investment_loss';
+    inst: 'bank' | 'gold' | 'mutual_fund' | 'deposit' | 'cash' | 'other';
+    note: string;
+  }> = [
+    { m: '2026-06-05', t: 6000000, a: 6000000, type: 'mandatory', inst: 'bank', note: 'Gaji Juni (Tabungan Wajib)' },
+    { m: '2026-06-20', t: 6000000, a: 1500000, type: 'extra', inst: 'bank', note: 'Tabungan awal bonus THR' },
+    { m: '2026-07-05', t: 6000000, a: 6000000, type: 'mandatory', inst: 'bank', note: 'Gaji Juli Ahmad & Rossi (Tabungan Wajib)' },
+    { m: '2026-07-22', t: 6000000, a: 1000000, type: 'extra', inst: 'gold', note: 'Beli Emas Antam 1 gram via Pegadaian' },
+    { m: '2026-08-05', t: 6000000, a: 6000000, type: 'mandatory', inst: 'bank', note: 'Gaji Agustus (Tabungan Wajib)' },
+    { m: '2026-08-18', t: 6000000, a: 2000000, type: 'extra', inst: 'mutual_fund', note: 'Bonus proyek sampingan web development' },
+    { m: '2026-09-05', t: 6000000, a: 6000000, type: 'mandatory', inst: 'mutual_fund', note: 'Gaji September via Reksadana Pasar Uang' },
+    { m: '2026-09-25', t: 6000000, a: 500000, type: 'investment_gain', inst: 'gold', note: 'Kenaikan nilai pasar Emas batangan Antam' },
+    { m: '2026-10-02', t: 6000000, a: 3500000, type: 'mandatory', inst: 'bank', note: 'Cicilan 1 Gaji Oktober (Tabungan Wajib)' },
+    { m: '2026-10-12', t: 6000000, a: 2500000, type: 'mandatory', inst: 'bank', note: 'Cicilan 2 Gaji Oktober (Target Wajib Lunas!)' },
+    { m: '2026-10-18', t: 6000000, a: 2000000, type: 'extra', inst: 'bank', note: 'Sumbangan awal keluarga besar' },
   ];
 
   for (const t of txs) {
@@ -862,13 +875,30 @@ async function seed() {
       transactionMonth: new Date(t.m),
       targetAmount: t.t,
       actualAmount: t.a,
+      depositType: t.type,
+      instrument: t.inst,
       notes: t.note,
       recordedBy: userId,
       createdAt: new Date(t.m),
+      updatedAt: new Date(t.m),
     });
   }
 
-  console.log('4. Savings goals and 5 monthly transactions seeded');
+  // Recalculate currentSavings accurately from all transactions
+  const totalSeeded = txs.reduce((sum, t) => {
+    if (t.type === 'investment_loss') return sum - t.a;
+    return sum + t.a;
+  }, 0);
+
+  await db
+    .update(savingsGoals)
+    .set({
+      currentSavings: totalSeeded,
+      updatedAt: new Date(),
+    })
+    .where(eq(savingsGoals.id, savingsGoalId));
+
+  console.log('4. Savings goals and multi-deposit transactions seeded with instruments');
 
   // 6. WO vs DIY Comparator
   await db.insert(woComparisons).values({

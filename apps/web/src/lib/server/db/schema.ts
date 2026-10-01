@@ -109,11 +109,14 @@ export const savingsTransactions = mysqlTable('savings_transactions', {
 	transactionMonth: date('transaction_month', { mode: 'date' }).notNull(),
 	targetAmount: bigint('target_amount', { mode: 'number' }).notNull(),
 	actualAmount: bigint('actual_amount', { mode: 'number' }).notNull(),
+	depositType: mysqlEnum('deposit_type', ['mandatory', 'extra', 'investment_gain', 'investment_loss']).default('mandatory'),
+	instrument: mysqlEnum('instrument', ['bank', 'gold', 'mutual_fund', 'deposit', 'cash', 'other']).default('bank'),
 	notes: text('notes'),
 	recordedBy: varchar('recorded_by', { length: 26 }),
 	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow(),
 }, (table) => ({
-	goalMonthIdx: uniqueIndex('goal_month_idx').on(table.savingsGoalId, table.transactionMonth),
+	goalMonthIdx: index('goal_month_idx').on(table.savingsGoalId, table.transactionMonth),
 }));
 
 // 9. vendors

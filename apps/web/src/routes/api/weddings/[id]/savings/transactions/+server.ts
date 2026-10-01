@@ -17,15 +17,17 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		.select()
 		.from(savingsTransactions)
 		.where(eq(savingsTransactions.weddingId, params.id))
-		.orderBy(savingsTransactions.transactionMonth);
+		.orderBy(savingsTransactions.transactionMonth, savingsTransactions.createdAt);
 
 	return ok(txList);
 };
 
 const createTxSchema = z.object({
-	transactionMonth: z.string().date(), // YYYY-MM-01
+	transactionMonth: z.string(), // YYYY-MM-DD or YYYY-MM-01
 	targetAmount: z.number().int().min(0),
 	actualAmount: z.number().int().min(0),
+	depositType: z.enum(['mandatory', 'extra', 'investment_gain', 'investment_loss']).default('mandatory'),
+	instrument: z.enum(['bank', 'gold', 'mutual_fund', 'deposit', 'cash', 'other']).default('bank'),
 	notes: z.string().optional(),
 });
 
@@ -51,10 +53,11 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 		);
 	}
 
-	const { transactionMonth, targetAmount, actualAmount, notes } = parsed.data;
+	const { transactionMonth, targetAmount, actualAmount, depositType, instrument, notes } = parsed.data;
 	const txDate = new Date(transactionMonth);
 	const id = generateId();
 
+	let updatedSavings = 0;
 	await db.transaction(async (tx) => {
 		await tx.insert(savingsTransactions).values({
 			id,
@@ -63,23 +66,34 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 			transactionMonth: txDate,
 			targetAmount,
 			actualAmount,
-			notes,
+			depositType,
+			instrument,
+			notes: notes ? notes.trim() : null,
 			recordedBy: guard.user.id,
 			createdAt: new Date(),
+			updatedAt: new Date(),
 		});
 
 		// Recalculate total current savings
 		const allTx = await tx
-			.select({ actualAmount: savingsTransactions.actualAmount })
+			.select()
 			.from(savingsTransactions)
 			.where(eq(savingsTransactions.savingsGoalId, goal.id));
 
-		const newCurrentSavings = allTx.reduce((sum, t) => sum + (t.actualAmount ?? 0), 0);
+		const newCurrentSavings = allTx.reduce((sum: number, t: any) => {
+			const amt = Number(t.actualAmount) || 0;
+			if (t.depositType === 'investment_loss') {
+				return sum - amt;
+			}
+			return sum + amt;
+		}, 0);
+
+		updatedSavings = Math.max(0, newCurrentSavings);
 
 		await tx
 			.update(savingsGoals)
 			.set({
-				currentSavings: newCurrentSavings,
+				currentSavings: updatedSavings,
 				updatedAt: new Date(),
 			})
 			.where(eq(savingsGoals.id, goal.id));
@@ -91,5 +105,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 		.where(eq(savingsTransactions.id, id))
 		.limit(1);
 
-	return created(createdTx);
+	return created({
+		transaction: createdTx,
+		currentSavings: updatedSavings,
+	});
 };
