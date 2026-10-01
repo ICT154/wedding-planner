@@ -10,6 +10,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run src/lib/server/db/migrate.ts",
+    "db:seed": "bun run src/lib/server/db/seed_demo.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
