@@ -15,6 +15,12 @@
   import AlertCircle from "lucide-svelte/icons/alert-circle";
   import Loader2 from "lucide-svelte/icons/loader-2";
   import Gift from "lucide-svelte/icons/gift";
+  import Mail from "lucide-svelte/icons/mail";
+  import Users from "lucide-svelte/icons/users";
+  import CheckSquare from "lucide-svelte/icons/check-square";
+  import Square from "lucide-svelte/icons/square";
+  import FileText from "lucide-svelte/icons/file-text";
+  import Check from "lucide-svelte/icons/check";
 
   let { data } = $props();
 
@@ -28,8 +34,103 @@
   let contactPhone = $state("");
   let relationshipCategory = $state("family_bride");
   let notes = $state("");
+  let invitationType = $state<"digital" | "physical" | "both">("digital");
   let additionalGuests = $state<string[]>([]);
   let tempGuestName = $state("");
+
+  // Multi-select / Checklist State
+  let selectedGroupIds = $state<Record<string, boolean>>({});
+
+  const selectedCount = $derived(
+    Object.values(selectedGroupIds).filter(Boolean).length
+  );
+
+  const selectedGroups = $derived(
+    (data.groups || []).filter((g: any) => selectedGroupIds[g.id])
+  );
+
+  const isAllSelected = $derived(
+    (data.groups || []).length > 0 &&
+      (data.groups || []).every((g: any) => selectedGroupIds[g.id])
+  );
+
+  function toggleSelectAll() {
+    if (isAllSelected) {
+      selectedGroupIds = {};
+    } else {
+      const map: Record<string, boolean> = {};
+      for (const g of data.groups || []) {
+        map[g.id] = true;
+      }
+      selectedGroupIds = map;
+    }
+  }
+
+  function toggleSelectGroup(id: string) {
+    selectedGroupIds[id] = !selectedGroupIds[id];
+  }
+
+  // Derived: Rekapitulasi Undangan yang sudah tersebar (Digital & Fisik)
+  const invitationStats = $derived.by(() => {
+    const groups = data.groups || [];
+    let digitalTotal = 0;
+    let digitalSent = 0;
+    let physicalTotal = 0;
+    let physicalDelivered = 0;
+    let bothCount = 0;
+    let totalGuestsCount = 0;
+
+    for (const g of groups) {
+      const type = g.invitation?.invitationType || "digital";
+      const isSent =
+        g.invitation?.deliveryStatus === "sent" ||
+        g.invitation?.deliveryStatus === "delivered" ||
+        g.invitation?.deliveryStatus === "read";
+      const isDelivered = Boolean(g.invitation?.isPhysicalDelivered);
+      const guestCount = (g.guests || []).length || 1;
+      totalGuestsCount += guestCount;
+
+      if (type === "digital" || type === "both") {
+        digitalTotal++;
+        if (isSent) digitalSent++;
+      }
+      if (type === "physical" || type === "both") {
+        physicalTotal++;
+        if (isDelivered) physicalDelivered++;
+      }
+      if (type === "both") {
+        bothCount++;
+      }
+    }
+
+    const digitalRemaining = Math.max(0, digitalTotal - digitalSent);
+    const physicalRemaining = Math.max(0, physicalTotal - physicalDelivered);
+    const totalDelivered = digitalSent + physicalDelivered;
+    const totalTarget = digitalTotal + physicalTotal;
+    const overallPercent =
+      totalTarget > 0 ? Math.round((totalDelivered / totalTarget) * 100) : 0;
+
+    return {
+      totalGroups: groups.length,
+      totalGuestsCount,
+      digitalTotal,
+      digitalSent,
+      digitalRemaining,
+      digitalPercent:
+        digitalTotal > 0 ? Math.round((digitalSent / digitalTotal) * 100) : 0,
+      physicalTotal,
+      physicalDelivered,
+      physicalRemaining,
+      physicalPercent:
+        physicalTotal > 0
+          ? Math.round((physicalDelivered / physicalTotal) * 100)
+          : 0,
+      totalDelivered,
+      totalTarget,
+      overallPercent,
+      bothCount,
+    };
+  });
 
   // Sending state
   let isSendingWa = $state(false);
@@ -175,6 +276,7 @@
         contactPhone: contactPhone || undefined,
         relationshipCategory,
         notes: notes || undefined,
+        invitationType,
         guests: guestsPayload,
       }),
     });
@@ -183,6 +285,8 @@
       showAddModal = false;
       groupName = "";
       contactPhone = "";
+      notes = "";
+      invitationType = "digital";
       additionalGuests = [];
       await invalidateAll();
     }
@@ -226,6 +330,133 @@
       }
     } finally {
       isSendingWa = false;
+    }
+  }
+
+  async function sendSelectedWa() {
+    if (selectedCount === 0) return;
+    if (waStatus !== "connected") {
+      alert("WhatsApp belum terhubung. Silakan hubungkan WhatsApp terlebih dahulu sebelum mengirim undangan.");
+      openWaConnectModal();
+      return;
+    }
+
+    const invitationIds = selectedGroups
+      .map((g: any) => g.invitation?.id)
+      .filter(Boolean);
+
+    if (invitationIds.length === 0) {
+      alert("Tidak ada undangan valid yang dipilih.");
+      return;
+    }
+
+    if (!confirm(`Kirim undangan WhatsApp ke ${invitationIds.length} tamu terpilih?`)) {
+      return;
+    }
+
+    isSendingWa = true;
+    sendFeedback = "";
+
+    try {
+      const res = await fetch(
+        `/api/weddings/${data.weddingId}/invitations/send`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ invitationIds }),
+        },
+      );
+
+      const json = await res.json();
+      if (res.ok) {
+        sendFeedback = `Berhasil mengirim ${json.data.sentCount} undangan WhatsApp ke tamu terpilih.`;
+        selectedGroupIds = {};
+        await invalidateAll();
+      } else {
+        sendFeedback = json.error?.message || "Gagal mengirim pesan";
+      }
+    } finally {
+      isSendingWa = false;
+    }
+  }
+
+  async function sendSingleWa(group: any) {
+    if (!group.invitation?.id) return;
+    if (waStatus !== "connected") {
+      alert("WhatsApp belum terhubung. Silakan hubungkan WhatsApp terlebih dahulu.");
+      openWaConnectModal();
+      return;
+    }
+    if (!group.contactPhone) {
+      alert(`Tamu "${group.groupName}" belum memiliki nomor telepon WhatsApp.`);
+      return;
+    }
+
+    if (!confirm(`Kirim undangan WhatsApp ke "${group.groupName}" (${group.contactPhone})?`)) {
+      return;
+    }
+
+    isSendingWa = true;
+    sendFeedback = "";
+
+    try {
+      const res = await fetch(
+        `/api/weddings/${data.weddingId}/invitations/send`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ invitationIds: [group.invitation.id] }),
+        },
+      );
+
+      const json = await res.json();
+      if (res.ok && json.data.sentCount > 0) {
+        sendFeedback = `Berhasil mengirim undangan ke "${group.groupName}".`;
+        await invalidateAll();
+      } else {
+        sendFeedback = json.error?.message || `Gagal mengirim undangan ke "${group.groupName}".`;
+      }
+    } finally {
+      isSendingWa = false;
+    }
+  }
+
+  async function togglePhysicalDelivered(group: any) {
+    if (!group.invitation?.id) return;
+    const current = Boolean(group.invitation.isPhysicalDelivered);
+    try {
+      const res = await fetch(
+        `/api/weddings/${data.weddingId}/invitations/${group.invitation.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isPhysicalDelivered: !current }),
+        },
+      );
+      if (res.ok) {
+        await invalidateAll();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function updateInvitationType(group: any, newType: 'digital' | 'physical' | 'both') {
+    if (!group.invitation?.id) return;
+    try {
+      const res = await fetch(
+        `/api/weddings/${data.weddingId}/invitations/${group.invitation.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ invitationType: newType }),
+        },
+      );
+      if (res.ok) {
+        await invalidateAll();
+      }
+    } catch (e) {
+      console.error(e);
     }
   }
 
@@ -448,6 +679,148 @@
     </div>
   {/if}
 
+  <!-- Rekapitulasi Undangan Tersebar & Tamu -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <!-- Card 1: Undangan Digital -->
+    <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs space-y-2">
+      <div class="flex items-center justify-between text-stone-500">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-700">Undangan Digital (WA)</span>
+        <Smartphone class="w-4 h-4 text-blue-600" />
+      </div>
+      <div class="flex items-baseline justify-between">
+        <span class="text-xl font-bold text-stone-900 tabular-nums">
+          {invitationStats.digitalSent} <span class="text-xs font-normal text-stone-500">tersebar</span>
+        </span>
+        <span class="text-xs font-semibold text-stone-500 tabular-nums">
+          Sisa: <strong class="text-amber-700">{invitationStats.digitalRemaining}</strong>
+        </span>
+      </div>
+      <div class="space-y-1">
+        <div class="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
+          <div
+            class="h-full bg-blue-600 rounded-full transition-all duration-300"
+            style="width: {invitationStats.digitalPercent}%"
+          ></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-stone-400">
+          <span>{invitationStats.digitalPercent}% terkirim</span>
+          <span>Target: {invitationStats.digitalTotal}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Undangan Fisik -->
+    <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs space-y-2">
+      <div class="flex items-center justify-between text-stone-500">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">Undangan Fisik (Cetak)</span>
+        <FileText class="w-4 h-4 text-amber-600" />
+      </div>
+      <div class="flex items-baseline justify-between">
+        <span class="text-xl font-bold text-stone-900 tabular-nums">
+          {invitationStats.physicalDelivered} <span class="text-xs font-normal text-stone-500">tersebar</span>
+        </span>
+        <span class="text-xs font-semibold text-stone-500 tabular-nums">
+          Sisa: <strong class="text-amber-700">{invitationStats.physicalRemaining}</strong>
+        </span>
+      </div>
+      <div class="space-y-1">
+        <div class="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
+          <div
+            class="h-full bg-amber-600 rounded-full transition-all duration-300"
+            style="width: {invitationStats.physicalPercent}%"
+          ></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-stone-400">
+          <span>{invitationStats.physicalPercent}% dibagikan</span>
+          <span>Target: {invitationStats.physicalTotal}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: Total Tersebar Keseluruhan -->
+    <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs space-y-2">
+      <div class="flex items-center justify-between text-stone-500">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Total Undangan Tersebar</span>
+        <CheckCircle2 class="w-4 h-4 text-emerald-600" />
+      </div>
+      <div class="flex items-baseline justify-between">
+        <span class="text-xl font-bold text-emerald-900 tabular-nums">
+          {invitationStats.totalDelivered} <span class="text-xs font-normal text-stone-500">/ {invitationStats.totalTarget}</span>
+        </span>
+        <span class="text-xs font-bold text-emerald-700 tabular-nums">
+          {invitationStats.overallPercent}%
+        </span>
+      </div>
+      <div class="space-y-1">
+        <div class="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
+          <div
+            class="h-full bg-emerald-600 rounded-full transition-all duration-300"
+            style="width: {invitationStats.overallPercent}%"
+          ></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-stone-400">
+          <span>Kombinasi Fisik & Digital</span>
+          <span>{invitationStats.bothCount} Keduanya</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 4: Total Tamu & Kelompok -->
+    <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs space-y-2">
+      <div class="flex items-center justify-between text-stone-500">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-stone-600">Total Tamu / Pax</span>
+        <Users class="w-4 h-4 text-stone-600" />
+      </div>
+      <div class="flex items-baseline justify-between">
+        <span class="text-xl font-bold text-stone-900 tabular-nums">
+          {invitationStats.totalGuestsCount} <span class="text-xs font-normal text-stone-500">Orang</span>
+        </span>
+        <span class="text-xs font-semibold text-stone-600 tabular-nums">
+          {invitationStats.totalGroups} Kelompok
+        </span>
+      </div>
+      <p class="text-[10px] text-stone-400 pt-1">
+        Berdasarkan total kontak utama & anggota keluarga terdata
+      </p>
+    </div>
+  </div>
+
+  <!-- Selection Action Banner (Checklist multi-select) -->
+  {#if selectedCount > 0}
+    <div class="bg-stone-900 text-white px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-3 shadow-md">
+      <div class="flex items-center gap-2.5">
+        <div class="w-6 h-6 rounded-md bg-stone-800 text-amber-400 flex items-center justify-center text-xs font-bold">
+          {selectedCount}
+        </div>
+        <div>
+          <span class="text-xs font-bold text-white">
+            {selectedCount} Kelompok Tamu Dipilih
+          </span>
+          <span class="text-[11px] text-stone-400 ml-1.5 hidden sm:inline">
+            Siap untuk pengiriman WhatsApp massal terpilih
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          onclick={sendSelectedWa}
+          disabled={isSendingWa}
+          class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+        >
+          <Send class="w-3.5 h-3.5" />
+          <span>{isSendingWa ? "Mengirim..." : `Kirim WA ke Tamu Terpilih (${selectedCount})`}</span>
+        </button>
+        <button
+          onclick={() => (selectedGroupIds = {})}
+          class="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-medium rounded-lg transition-colors cursor-pointer"
+        >
+          Batal Pilih
+        </button>
+      </div>
+    </div>
+  {/if}
+
   <!-- Guest List Table -->
   <div
     class="bg-white rounded-xl border border-stone-200 shadow-2xs overflow-hidden"
@@ -460,10 +833,7 @@
       >
       <span class="text-xs text-stone-500">
         Total Tamu: <strong class="text-stone-800 tabular-nums"
-          >{data.groups.reduce(
-            (sum: number, g: any) => sum + g.guests.length,
-            0,
-          )}</strong
+          >{invitationStats.totalGuestsCount}</strong
         > Orang
       </span>
     </div>
@@ -480,18 +850,40 @@
             class="bg-stone-50/50 text-stone-500 border-b border-stone-100 uppercase text-[10px]"
           >
             <tr>
-              <th class="px-5 py-3 font-medium">Nama Tamu / Keluarga</th>
+              <th class="w-10 px-3 py-3 text-center">
+                <input
+                  type="checkbox"
+                  checked={isAllSelected}
+                  onchange={toggleSelectAll}
+                  title={isAllSelected ? "Hapus semua centang" : "Centang semua tamu"}
+                  class="rounded border-stone-300 text-stone-900 focus:ring-stone-900 cursor-pointer"
+                />
+              </th>
+              <th class="px-4 py-3 font-medium">Nama Tamu / Kelompok</th>
               <th class="px-4 py-3 font-medium">Anggota</th>
               <th class="px-4 py-3 font-medium">Kontak WhatsApp</th>
-              <th class="px-4 py-3 font-medium">Status Pengiriman</th>
+              <th class="px-4 py-3 font-medium">Format Undangan</th>
+              <th class="px-4 py-3 font-medium">Status Pengiriman WA</th>
               <th class="px-4 py-3 font-medium">Status RSVP</th>
               <th class="px-4 py-3 text-right font-medium">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-stone-100">
             {#each data.groups as group}
-              <tr class="hover:bg-stone-50/50 transition-colors">
-                <td class="px-5 py-3.5">
+              {@const isChecked = Boolean(selectedGroupIds[group.id])}
+              {@const invType = group.invitation?.invitationType || "digital"}
+              {@const isPhysicalDeliv = Boolean(group.invitation?.isPhysicalDelivered)}
+              <tr class="hover:bg-stone-50/50 transition-colors {isChecked ? 'bg-amber-50/30' : ''}">
+                <td class="w-10 px-3 py-3.5 text-center">
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onchange={() => toggleSelectGroup(group.id)}
+                    class="rounded border-stone-300 text-stone-900 focus:ring-stone-900 cursor-pointer"
+                  />
+                </td>
+
+                <td class="px-4 py-3.5">
                   <span class="font-semibold text-stone-900 block"
                     >{group.groupName}</span
                   >
@@ -520,6 +912,43 @@
 
                 <td class="px-4 py-3.5 text-stone-600 font-mono">
                   {group.contactPhone || "-"}
+                </td>
+
+                <td class="px-4 py-3.5">
+                  <div class="space-y-1">
+                    {#if invType === "digital"}
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                        <Smartphone class="w-3 h-3 text-blue-600" />
+                        Digital
+                      </span>
+                    {:else if invType === "physical"}
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                        <FileText class="w-3 h-3 text-amber-700" />
+                        Fisik
+                      </span>
+                    {:else}
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+                        <CheckSquare class="w-3 h-3 text-purple-600" />
+                        Digital + Fisik
+                      </span>
+                    {/if}
+
+                    {#if invType === "physical" || invType === "both"}
+                      <div>
+                        <button
+                          type="button"
+                          onclick={() => togglePhysicalDelivered(group)}
+                          title="Klik untuk mengubah status distribusi kartu fisik"
+                          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium border transition-colors cursor-pointer {isPhysicalDeliv
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                            : 'bg-stone-100 text-stone-600 border-stone-200 hover:bg-stone-200'}"
+                        >
+                          <Check class="w-2.5 h-2.5 {isPhysicalDeliv ? 'text-emerald-600' : 'text-stone-400'}" />
+                          <span>{isPhysicalDeliv ? "Fisik Tersebar" : "Fisik Belum Tersebar"}</span>
+                        </button>
+                      </div>
+                    {/if}
+                  </div>
                 </td>
 
                 <td class="px-4 py-3.5">
@@ -567,6 +996,16 @@
                 </td>
 
                 <td class="px-4 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                  <!-- Kirim WA Individual -->
+                  <button
+                    onclick={() => sendSingleWa(group)}
+                    disabled={isSendingWa}
+                    title="Kirim Undangan WhatsApp ke Tamu Ini"
+                    class="p-1.5 bg-stone-100 hover:bg-emerald-100 hover:text-emerald-800 text-stone-700 rounded-md transition-colors inline-block cursor-pointer disabled:opacity-50"
+                  >
+                    <Send class="w-3.5 h-3.5 text-emerald-700" />
+                  </button>
+
                   <a
                     href={`/gifts?groupId=${group.id}&name=${encodeURIComponent(group.groupName)}`}
                     title="Catat Tanda Kasih / Amplop Tamu"
@@ -683,6 +1122,27 @@
             <option value="colleague">Rekan Kerja</option>
             <option value="other">Lainnya</option>
           </select>
+        </div>
+
+        <div>
+          <label
+            for="invitationType"
+            class="block font-medium text-stone-700 mb-1"
+          >
+            Pilihan Format Undangan
+          </label>
+          <select
+            id="invitationType"
+            bind:value={invitationType}
+            class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50"
+          >
+            <option value="digital">Undangan Digital (WhatsApp)</option>
+            <option value="physical">Undangan Fisik (Cetak)</option>
+            <option value="both">Keduanya (Digital & Fisik)</option>
+          </select>
+          <p class="text-[10px] text-stone-400 mt-1">
+            Menentukan apakah tamu menerima blast tautan undangan digital, kartu fisik, atau keduanya.
+          </p>
         </div>
 
         <div>

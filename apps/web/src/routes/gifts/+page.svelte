@@ -15,6 +15,9 @@
   import Trash2 from "lucide-svelte/icons/trash-2";
   import CheckCircle2 from "lucide-svelte/icons/check-circle-2";
   import Users from "lucide-svelte/icons/users";
+  import Scale from "lucide-svelte/icons/scale";
+  import TrendingUp from "lucide-svelte/icons/trending-up";
+  import Target from "lucide-svelte/icons/target";
 
   let { data } = $props();
 
@@ -248,6 +251,97 @@
         {data.summary.physicalGiftCount} <span class="text-xs font-normal text-stone-500">Barang</span>
       </div>
       <p class="text-[11px] text-stone-500">Hadiah barang langsung di lokasi</p>
+    </div>
+  </div>
+
+  <!-- Analisis Balik Modal (Break-even) & Rata-rata Pendapatan per Orang -->
+  <div class="bg-white rounded-xl border border-stone-200 shadow-2xs p-4 sm:p-5 space-y-4">
+    <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b border-stone-100 pb-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-stone-100 text-stone-700 flex items-center justify-center">
+          <Scale class="w-4 h-4 text-[#c29b38]" />
+        </div>
+        <div>
+          <h2 class="text-xs font-bold text-stone-900 uppercase tracking-wider">
+            Analisis Rata-Rata Pendapatan & Balik Modal (Break-Even)
+          </h2>
+          <p class="text-[11px] text-stone-500">
+            Perbandingan total tanda kasih terhadap pengeluaran keseluruhan budget pernikahan ({formatRupiah(data.summary.totalBudget)})
+          </p>
+        </div>
+      </div>
+
+      <div class="text-right">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold {data.summary.recoveryRate >= 100 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+          <TrendingUp class="w-3.5 h-3.5" />
+          <span>{data.summary.recoveryRate}% Modal Terpulihkan</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <!-- Metrik 1: Rata-rata per Orang (Pemberi) -->
+      <div class="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/70 space-y-1">
+        <span class="text-[11px] font-medium text-stone-500 block">Rata-Rata per Pemberi Dana</span>
+        <span class="text-lg font-bold text-stone-900 block tabular-nums">
+          {formatRupiah(data.summary.avgPerGiver)}
+        </span>
+        <p class="text-[10px] text-stone-500 leading-tight">
+          Dari <strong>{data.summary.monetaryGiversCount}</strong> tamu yang memberikan amplop/transfer
+        </p>
+      </div>
+
+      <!-- Metrik 2: Rata-rata per Tamu / Pax Keseluruhan -->
+      <div class="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/70 space-y-1">
+        <span class="text-[11px] font-medium text-stone-500 block">Rata-Rata per Tamu Terdata</span>
+        <span class="text-lg font-bold text-stone-900 block tabular-nums">
+          {formatRupiah(data.summary.avgPerGuest)}
+        </span>
+        <p class="text-[10px] text-stone-500 leading-tight">
+          Dibagi total <strong>{data.summary.totalGuestsCount}</strong> tamu/undangan
+        </p>
+      </div>
+
+      <!-- Metrik 3: Target Balik Modal per Orang -->
+      <div class="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/70 space-y-1">
+        <span class="text-[11px] font-semibold text-amber-900 block flex items-center gap-1">
+          <Target class="w-3 h-3 text-amber-700" />
+          Target Balik Modal per Tamu
+        </span>
+        <span class="text-lg font-bold text-amber-900 block tabular-nums">
+          {formatRupiah(data.summary.breakEvenPerGuest)}
+        </span>
+        <p class="text-[10px] text-stone-500 leading-tight">
+          Nilai rata-rata agar impas dengan total budget pernikahan
+        </p>
+      </div>
+
+      <!-- Metrik 4: Status Pemulihan Modal -->
+      <div class="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/70 space-y-1">
+        <span class="text-[11px] font-medium text-stone-500 block">Status Selisih Modal</span>
+        <span class="text-lg font-bold {data.summary.netDiff >= 0 ? 'text-emerald-700' : 'text-stone-900'} block tabular-nums">
+          {data.summary.netDiff >= 0 ? '+' : ''}{formatRupiah(data.summary.netDiff)}
+        </span>
+        <p class="text-[10px] text-stone-500 leading-tight">
+          {data.summary.netDiff >= 0
+            ? 'Surplus tanda kasih telah menutup pengeluaran budget'
+            : 'Sisa beban biaya yang ditutupi oleh tabungan mandiri'}
+        </p>
+      </div>
+    </div>
+
+    <!-- Progress Bar Pemulihan Modal -->
+    <div class="space-y-1.5 pt-1">
+      <div class="flex justify-between text-[11px] text-stone-600 font-medium">
+        <span>Tingkat Pemulihan Modal (Recovery Rate): <strong>{data.summary.recoveryRate}%</strong></span>
+        <span>{formatRupiah(data.summary.totalAmount)} / {formatRupiah(data.summary.totalBudget)}</span>
+      </div>
+      <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden border border-stone-200/50">
+        <div
+          class="h-full rounded-full transition-all duration-500 {data.summary.recoveryRate >= 100 ? 'bg-emerald-600' : 'bg-[#c29b38]'}"
+          style="width: {Math.min(100, data.summary.recoveryRate)}%"
+        ></div>
+      </div>
     </div>
   </div>
 

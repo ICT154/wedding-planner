@@ -14,6 +14,7 @@
   import Heart from "lucide-svelte/icons/heart";
   import Gift from "lucide-svelte/icons/gift";
   import Settings from "lucide-svelte/icons/settings";
+  import CheckSquare from "lucide-svelte/icons/check-square";
 
   let { data, children } = $props();
 
@@ -30,6 +31,7 @@
     { name: "Vendor", href: "/vendors", icon: Building2 },
     { name: "WO vs DIY", href: "/comparator", icon: Scale },
     { name: "Timeline", href: "/timeline", icon: CalendarCheck },
+    { name: "To Do", href: "/todo", icon: CheckSquare },
     { name: "Tamu & RSVP", href: "/guests", icon: Users },
     { name: "Tanda Kasih", href: "/gifts", icon: Gift },
     { name: "Check-in Hari H", href: "/check-in", icon: QrCode },

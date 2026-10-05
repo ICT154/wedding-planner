@@ -20,6 +20,8 @@ const createGroupSchema = z.object({
 		'other',
 	]),
 	notes: z.string().optional(),
+	invitationType: z.enum(['digital', 'physical', 'both']).optional().default('digital'),
+	isPhysicalDelivered: z.boolean().optional().default(false),
 	guests: z.array(
 		z.object({
 			name: z.string().min(1).max(200),
@@ -119,6 +121,8 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 			weddingId: params.id,
 			guestGroupId: groupId,
 			invitationCode: code,
+			invitationType: data.invitationType,
+			isPhysicalDelivered: data.isPhysicalDelivered,
 			deliveryChannel: 'whatsapp',
 			deliveryStatus: 'pending',
 			createdAt: new Date(),

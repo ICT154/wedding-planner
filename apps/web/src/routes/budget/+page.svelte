@@ -37,6 +37,51 @@
     new Map<string, any>((data.vendors || []).map((v: any) => [v.id, v])),
   );
 
+  const PAYER_OPTIONS = [
+    "Mempelai Pria (CPP)",
+    "Mempelai Wanita (CPW)",
+    "Mempelai Bersama (CPP & CPW)",
+    "Keluarga Pria",
+    "Keluarga Wanita",
+    "Lainnya",
+  ];
+
+  const PAYMENT_METHODS = [
+    "Transfer BCA",
+    "Transfer Mandiri",
+    "Transfer BRI",
+    "Transfer BNI",
+    "Transfer BSI",
+    "Transfer Bank Lain",
+    "Tunai (Cash)",
+    "QRIS / E-Wallet",
+    "Kartu Kredit",
+    "Lainnya",
+  ];
+
+  // Derived: Breakdown kontribusi & realisasi pembayaran per Payer
+  const payerBreakdown = $derived.by(() => {
+    const map: Record<string, { committed: number; paid: number; count: number }> = {};
+    for (const item of (data.items || [])) {
+      const p = (item.payer || "Belum Ditentukan").trim();
+      if (!map[p]) {
+        map[p] = { committed: 0, paid: 0, count: 0 };
+      }
+      const cost = item.negotiatedCost != null ? Number(item.negotiatedCost) : Number(item.plannedCost || 0);
+      map[p].committed += cost;
+      map[p].paid += Number(item.paidAmount || 0);
+      map[p].count += 1;
+    }
+    return Object.entries(map).map(([payer, val]) => ({
+      payer,
+      committed: val.committed,
+      paid: val.paid,
+      remaining: Math.max(0, val.committed - val.paid),
+      percent: val.committed > 0 ? Math.min(100, Math.round((val.paid / val.committed) * 100)) : 0,
+      count: val.count,
+    })).sort((a, b) => b.committed - a.committed);
+  });
+
   // =========================================================================
   // MODAL 1: KATEGORI BUDGET (Create & Edit)
   // =========================================================================
@@ -147,7 +192,7 @@
     itemNegotiated = null;
     itemVendorId = "";
     itemDueDate = "";
-    itemPayer = "Mempelai Bersama";
+    itemPayer = "Mempelai Bersama (CPP & CPW)";
     itemNotes = "";
     itemError = "";
     showItemModal = true;
@@ -268,7 +313,7 @@
           : "installment"
         : "deposit";
     payDate = new Date().toISOString().split("T")[0];
-    payPayer = item.payer || "Ahmad Ghozali";
+    payPayer = item.payer || "Mempelai Bersama (CPP & CPW)";
     payMethod = "Transfer BCA";
     payNotes = "";
     payOverride = false;
@@ -787,6 +832,13 @@
                             </span>
                           {/if}
                         </div>
+
+                        {#if item.notes}
+                          <div class="mt-1.5 text-[11px] text-stone-600 bg-stone-100/80 px-2 py-1 rounded border border-stone-200/70 flex items-start gap-1.5 max-w-sm">
+                            <Info class="w-3.5 h-3.5 text-stone-400 shrink-0 mt-0.5" />
+                            <span class="break-words leading-tight">{item.notes}</span>
+                          </div>
+                        {/if}
                       </td>
 
                       <!-- Planned -->
@@ -1339,13 +1391,18 @@
             >
               Pihak Pembayar (Payer)
             </label>
-            <input
+            <select
               id="itemPayer"
-              type="text"
               bind:value={itemPayer}
-              placeholder="cth. Ahmad Ghozali / Rossi / Keluarga"
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
-            />
+              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+            >
+              {#each PAYER_OPTIONS as opt}
+                <option value={opt}>{opt}</option>
+              {/each}
+              {#if itemPayer && !PAYER_OPTIONS.includes(itemPayer)}
+                <option value={itemPayer}>{itemPayer}</option>
+              {/if}
+            </select>
           </div>
         </div>
 
@@ -1481,13 +1538,18 @@
             >
               Pihak Pembayar (Payer)
             </label>
-            <input
+            <select
               id="payP"
-              type="text"
               bind:value={payPayer}
-              placeholder="cth. Ahmad Ghozali (Groom)"
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
-            />
+              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+            >
+              {#each PAYER_OPTIONS as opt}
+                <option value={opt}>{opt}</option>
+              {/each}
+              {#if payPayer && !PAYER_OPTIONS.includes(payPayer)}
+                <option value={payPayer}>{payPayer}</option>
+              {/if}
+            </select>
           </div>
 
           <div>
@@ -1497,13 +1559,18 @@
             >
               Metode Pembayaran
             </label>
-            <input
+            <select
               id="payM"
-              type="text"
               bind:value={payMethod}
-              placeholder="cth. Transfer BCA / Tunai"
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300"
-            />
+              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+            >
+              {#each PAYMENT_METHODS as opt}
+                <option value={opt}>{opt}</option>
+              {/each}
+              {#if payMethod && !PAYMENT_METHODS.includes(payMethod)}
+                <option value={payMethod}>{payMethod}</option>
+              {/if}
+            </select>
           </div>
         </div>
 

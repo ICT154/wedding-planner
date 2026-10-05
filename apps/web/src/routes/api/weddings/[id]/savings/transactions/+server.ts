@@ -28,6 +28,7 @@ const createTxSchema = z.object({
 	actualAmount: z.number().int().min(0),
 	depositType: z.enum(['mandatory', 'extra', 'investment_gain', 'investment_loss']).default('mandatory'),
 	instrument: z.enum(['bank', 'gold', 'mutual_fund', 'deposit', 'cash', 'other']).default('bank'),
+	saver: z.string().optional(),
 	notes: z.string().optional(),
 });
 
@@ -53,7 +54,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 		);
 	}
 
-	const { transactionMonth, targetAmount, actualAmount, depositType, instrument, notes } = parsed.data;
+	const { transactionMonth, targetAmount, actualAmount, depositType, instrument, saver, notes } = parsed.data;
 	const txDate = new Date(transactionMonth);
 	const id = generateId();
 
@@ -68,6 +69,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 			actualAmount,
 			depositType,
 			instrument,
+			saver: saver ? saver.trim() : 'Mempelai Bersama (CPP & CPW)',
 			notes: notes ? notes.trim() : null,
 			recordedBy: guard.user.id,
 			createdAt: new Date(),

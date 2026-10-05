@@ -28,6 +28,13 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		.where(eq(savingsTransactions.savingsGoalId, goal.id))
 		.orderBy(savingsTransactions.transactionMonth, savingsTransactions.createdAt);
 
+	const portfolioNet = txList.reduce((sum, t: any) => {
+		const amt = Number(t.actualAmount) || 0;
+		if (t.depositType === 'investment_loss') return sum - amt;
+		return sum + amt;
+	}, 0);
+	const realCurrentSavings = txList.length > 0 ? portfolioNet : goal.currentSavings;
+
 	// Ambil wedding date untuk kalkulasi
 	const { weddings } = await import('$lib/server/db/schema');
 	const [wedding] = await db
@@ -39,7 +46,7 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 	const calculation = wedding?.weddingDate
 		? calculateSavings({
 				savingsTarget: goal.savingsTarget,
-				currentSavings: goal.currentSavings,
+				currentSavings: realCurrentSavings,
 				weddingDate: new Date(wedding.weddingDate),
 				transactions: txList,
 			})
@@ -85,17 +92,24 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 		.where(eq(savingsGoals.weddingId, params.id))
 		.limit(1);
 
-	let txList: Array<{ actualAmount: number }> = [];
+	let txList: Array<any> = [];
 	if (existingGoal) {
 		txList = await db
-			.select({ actualAmount: savingsTransactions.actualAmount })
+			.select()
 			.from(savingsTransactions)
 			.where(eq(savingsTransactions.savingsGoalId, existingGoal.id));
 	}
 
+	const portfolioNet = txList.reduce((sum, t: any) => {
+		const amt = Number(t.actualAmount) || 0;
+		if (t.depositType === 'investment_loss') return sum - amt;
+		return sum + amt;
+	}, 0);
+	const realCurrentSavings = txList.length > 0 ? portfolioNet : parsed.data.currentSavings;
+
 	const calc = calculateSavings({
 		savingsTarget: parsed.data.savingsTarget,
-		currentSavings: parsed.data.currentSavings,
+		currentSavings: realCurrentSavings,
 		weddingDate: new Date(wedding.weddingDate),
 		transactions: txList,
 	});
@@ -107,7 +121,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 			.update(savingsGoals)
 			.set({
 				savingsTarget: parsed.data.savingsTarget,
-				currentSavings: parsed.data.currentSavings,
+				currentSavings: realCurrentSavings,
 				startDate: new Date(parsed.data.startDate),
 				monthlyTarget: calc.requiredMonthlySaving,
 				updatedAt: new Date(),
@@ -119,7 +133,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 			id: goalId,
 			weddingId: params.id,
 			savingsTarget: parsed.data.savingsTarget,
-			currentSavings: parsed.data.currentSavings,
+			currentSavings: realCurrentSavings,
 			startDate: new Date(parsed.data.startDate),
 			monthlyTarget: calc.requiredMonthlySaving,
 			createdAt: new Date(),

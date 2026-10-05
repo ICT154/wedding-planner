@@ -23,10 +23,23 @@
   import ArrowUpRight from "lucide-svelte/icons/arrow-up-right";
   import ArrowDownRight from "lucide-svelte/icons/arrow-down-right";
   import ShieldCheck from "lucide-svelte/icons/shield-check";
+  import Users from "lucide-svelte/icons/users";
+  import User from "lucide-svelte/icons/user";
+  import HeartHandshake from "lucide-svelte/icons/heart-handshake";
   import X from "lucide-svelte/icons/x";
 
   let { data } = $props();
   const goalData = $derived(data.goalData);
+
+  // Standarisasi Pilihan Pihak Penabung
+  const SAVER_OPTIONS = [
+    "Mempelai Bersama (CPP & CPW)",
+    "Mempelai Pria (CPP)",
+    "Mempelai Wanita (CPW)",
+    "Keluarga Pria",
+    "Keluarga Wanita",
+    "Lainnya",
+  ] as const;
 
   // Modals state
   let showGoalModal = $state(false);
@@ -50,6 +63,7 @@
   let txInstrument = $state<
     "bank" | "gold" | "mutual_fund" | "deposit" | "cash" | "other"
   >("bank");
+  let txSaver = $state<string>("Mempelai Bersama (CPP & CPW)");
   let txNotes = $state("");
   let txErrorMsg = $state("");
 
@@ -64,6 +78,7 @@
   let editTxInstrument = $state<
     "bank" | "gold" | "mutual_fund" | "deposit" | "cash" | "other"
   >("bank");
+  let editTxSaver = $state<string>("Mempelai Bersama (CPP & CPW)");
   let editTxNotes = $state("");
   let editTxErrorMsg = $state("");
 
@@ -76,6 +91,7 @@
   // Filter & Search in Table
   let tableFilterType = $state<string>("all");
   let tableFilterInstrument = $state<string>("all");
+  let tableFilterSaver = $state<string>("all");
 
   let isSubmitting = $state(false);
 
@@ -90,62 +106,6 @@
     deviation: number | null;
     isProjected: boolean;
   } | null>(null);
-
-  // Derived: Monthly mandatory calculations for selected month
-  const monthlyTracker = $derived.by(() => {
-    if (!goalData?.goal) return null;
-    const targetWajib =
-      goalData.goal.monthlyTarget ||
-      goalData.calculation?.requiredMonthlySaving ||
-      0;
-    const allTxs = goalData.transactions || [];
-
-    // Filter txs in activeMonthFilter (format 'YYYY-MM')
-    const monthTxs = allTxs.filter((t: any) => {
-      const d =
-        typeof t.transactionMonth === "string"
-          ? t.transactionMonth.slice(0, 7)
-          : new Date(t.transactionMonth).toISOString().slice(0, 7);
-      return d === activeMonthFilter;
-    });
-
-    const mandatoryTxs = monthTxs.filter(
-      (t: any) => t.depositType === "mandatory",
-    );
-    const extraTxs = monthTxs.filter((t: any) => t.depositType !== "mandatory");
-
-    const mandatoryDeposited = mandatoryTxs.reduce(
-      (sum: number, t: any) => sum + Number(t.actualAmount),
-      0,
-    );
-    const extraDeposited = extraTxs.reduce((sum: number, t: any) => {
-      const amt = Number(t.actualAmount);
-      return t.depositType === "investment_loss" ? sum - amt : sum + amt;
-    }, 0);
-
-    const mandatoryRemaining = Math.max(0, targetWajib - mandatoryDeposited);
-    const isFulfilled = mandatoryDeposited >= targetWajib;
-    const percent =
-      targetWajib > 0
-        ? Math.min(100, Math.round((mandatoryDeposited / targetWajib) * 100))
-        : 100;
-
-    // Kelebihan tabungan wajib + pemasukan lain/extra
-    const mandatoryOverflow = Math.max(0, mandatoryDeposited - targetWajib);
-    const totalExtraSurplus = mandatoryOverflow + extraDeposited;
-
-    return {
-      targetWajib,
-      mandatoryDeposited,
-      mandatoryRemaining,
-      isFulfilled,
-      percent,
-      totalExtraSurplus,
-      monthTxsCount: monthTxs.length,
-      mandatoryTxsCount: mandatoryTxs.length,
-      extraTxsCount: extraTxs.length,
-    };
-  });
 
   // Derived: Asset Portfolio Distribution
   const portfolio = $derived.by(() => {
@@ -271,6 +231,226 @@
       activeCount,
       targetPercent,
       remainingTarget,
+    };
+  });
+
+  // Derived: Saver / Contributor Breakdown (Pemisahan Siapa yang Nabung & Total Masing-Masing)
+  const saverBreakdown = $derived.by(() => {
+    if (!goalData?.transactions) {
+      return {
+        items: [],
+        total: 0,
+        activeContributorsCount: 0,
+      };
+    }
+
+    const saverMeta: Record<
+      string,
+      {
+        label: string;
+        shortRole: string;
+        color: string;
+        bg: string;
+        border: string;
+        barBg: string;
+        badgeClass: string;
+        iconType: "both" | "groom" | "bride" | "family_groom" | "family_bride" | "other";
+      }
+    > = {
+      "Mempelai Bersama (CPP & CPW)": {
+        label: "Mempelai Bersama (CPP & CPW)",
+        shortRole: "Tabungan Bersama Pasangan",
+        color: "text-amber-400",
+        bg: "bg-amber-950/40",
+        border: "border-amber-800/60",
+        barBg: "bg-amber-500",
+        badgeClass: "bg-amber-50 text-amber-900 border-amber-200",
+        iconType: "both",
+      },
+      "Mempelai Pria (CPP)": {
+        label: "Mempelai Pria (CPP)",
+        shortRole: "Kontribusi Pribadi Calon Suami",
+        color: "text-sky-400",
+        bg: "bg-sky-950/40",
+        border: "border-sky-800/60",
+        barBg: "bg-sky-500",
+        badgeClass: "bg-sky-50 text-sky-900 border-sky-200",
+        iconType: "groom",
+      },
+      "Mempelai Wanita (CPW)": {
+        label: "Mempelai Wanita (CPW)",
+        shortRole: "Kontribusi Pribadi Calon Istri",
+        color: "text-rose-400",
+        bg: "bg-rose-950/40",
+        border: "border-rose-800/60",
+        barBg: "bg-rose-500",
+        badgeClass: "bg-rose-50 text-rose-900 border-rose-200",
+        iconType: "bride",
+      },
+      "Keluarga Pria": {
+        label: "Keluarga Pria",
+        shortRole: "Dukungan Keluarga Pihak CPP",
+        color: "text-indigo-400",
+        bg: "bg-indigo-950/40",
+        border: "border-indigo-800/60",
+        barBg: "bg-indigo-500",
+        badgeClass: "bg-indigo-50 text-indigo-900 border-indigo-200",
+        iconType: "family_groom",
+      },
+      "Keluarga Wanita": {
+        label: "Keluarga Wanita",
+        shortRole: "Dukungan Keluarga Pihak CPW",
+        color: "text-purple-400",
+        bg: "bg-purple-950/40",
+        border: "border-purple-800/60",
+        barBg: "bg-purple-500",
+        badgeClass: "bg-purple-50 text-purple-900 border-purple-200",
+        iconType: "family_bride",
+      },
+      "Lainnya": {
+        label: "Lainnya",
+        shortRole: "Pihak / Sumber Donatur Lain",
+        color: "text-stone-400",
+        bg: "bg-stone-900",
+        border: "border-stone-800",
+        barBg: "bg-stone-500",
+        badgeClass: "bg-stone-100 text-stone-700 border-stone-200",
+        iconType: "other",
+      },
+    };
+
+    const stats: Record<
+      string,
+      {
+        total: number;
+        count: number;
+        mandatoryTotal: number;
+        extraTotal: number;
+      }
+    > = {};
+
+    for (const opt of SAVER_OPTIONS) {
+      stats[opt] = { total: 0, count: 0, mandatoryTotal: 0, extraTotal: 0 };
+    }
+
+    for (const tx of goalData.transactions) {
+      const saver = tx.saver || "Mempelai Bersama (CPP & CPW)";
+      if (!stats[saver]) {
+        stats[saver] = { total: 0, count: 0, mandatoryTotal: 0, extraTotal: 0 };
+      }
+      const amt = Number(tx.actualAmount) || 0;
+      if (tx.depositType === "investment_loss") {
+        stats[saver].total -= amt;
+      } else {
+        stats[saver].total += amt;
+        if (tx.depositType === "mandatory") {
+          stats[saver].mandatoryTotal += amt;
+        } else {
+          stats[saver].extraTotal += amt;
+        }
+      }
+      stats[saver].count += 1;
+    }
+
+    const totalNet =
+      portfolio.total > 0
+        ? portfolio.total
+        : Object.values(stats).reduce(
+            (acc, s) => acc + Math.max(0, s.total),
+            0,
+          );
+
+    const items = Object.entries(stats).map(([name, data]) => {
+      const safeAmt = Math.max(0, data.total);
+      const percentage = totalNet > 0 ? (safeAmt / totalNet) * 100 : 0;
+      const meta = saverMeta[name] || {
+        label: name,
+        shortRole: "Pihak Penabung",
+        color: "text-stone-300",
+        bg: "bg-stone-800",
+        border: "border-stone-700",
+        barBg: "bg-stone-400",
+        badgeClass: "bg-stone-100 text-stone-700 border-stone-200",
+        iconType: "other" as const,
+      };
+
+      return {
+        name,
+        amount: safeAmt,
+        count: data.count,
+        mandatoryTotal: data.mandatoryTotal,
+        extraTotal: data.extraTotal,
+        percentage,
+        ...meta,
+      };
+    });
+
+    items.sort((a, b) => b.amount - a.amount);
+    const activeContributorsCount = items.filter(
+      (it) => it.amount > 0 || it.count > 0,
+    ).length;
+
+    return {
+      items,
+      total: totalNet,
+      activeContributorsCount,
+    };
+  });
+
+  // Derived: Monthly mandatory calculations for selected month (Dynamically based on real portfolio net worth)
+  const monthlyTracker = $derived.by(() => {
+    if (!goalData?.goal) return null;
+    const monthsRemaining = Math.max(1, goalData.calculation?.monthsRemaining ?? 1);
+    const target = goalData.goal.savingsTarget || 0;
+    const remainingToSave = Math.max(0, target - portfolio.total);
+    const targetWajib = monthsRemaining > 0 ? Math.ceil(remainingToSave / monthsRemaining) : remainingToSave;
+
+    const allTxs = goalData.transactions || [];
+
+    // Filter txs in activeMonthFilter (format 'YYYY-MM')
+    const monthTxs = allTxs.filter((t: any) => {
+      const d =
+        typeof t.transactionMonth === "string"
+          ? t.transactionMonth.slice(0, 7)
+          : new Date(t.transactionMonth).toISOString().slice(0, 7);
+      return d === activeMonthFilter;
+    });
+
+    const mandatoryTxs = monthTxs.filter(
+      (t: any) => t.depositType === "mandatory",
+    );
+    const extraTxs = monthTxs.filter((t: any) => t.depositType !== "mandatory");
+
+    const mandatoryDeposited = mandatoryTxs.reduce(
+      (sum: number, t: any) => sum + Number(t.actualAmount),
+      0,
+    );
+    const extraDeposited = extraTxs.reduce((sum: number, t: any) => {
+      const amt = Number(t.actualAmount);
+      return t.depositType === "investment_loss" ? sum - amt : sum + amt;
+    }, 0);
+
+    const mandatoryRemaining = Math.max(0, targetWajib - mandatoryDeposited);
+    const isFulfilled = mandatoryDeposited >= targetWajib;
+    const percent =
+      targetWajib > 0
+        ? Math.min(100, Math.round((mandatoryDeposited / targetWajib) * 100))
+        : 100;
+
+    // Kelebihan tabungan wajib + pemasukan lain/extra
+    const mandatoryOverflow = Math.max(0, mandatoryDeposited - targetWajib);
+    const totalExtraSurplus = mandatoryOverflow + extraDeposited;
+
+    return {
+      targetWajib,
+      mandatoryDeposited,
+      mandatoryRemaining,
+      isFulfilled,
+      percent,
+      totalExtraSurplus,
+      monthTxsCount: monthTxs.length,
+      mandatoryTxsCount: mandatoryTxs.length,
+      extraTxsCount: extraTxs.length,
     };
   });
 
@@ -484,6 +664,11 @@
         tx.instrument !== tableFilterInstrument
       )
         return false;
+      if (
+        tableFilterSaver !== "all" &&
+        (tx.saver || "Mempelai Bersama (CPP & CPW)") !== tableFilterSaver
+      )
+        return false;
       return true;
     });
   });
@@ -537,6 +722,7 @@
             actualAmount: Number(txActual),
             depositType: txDepositType,
             instrument: txInstrument,
+            saver: txSaver,
             notes: txNotes || undefined,
           }),
         },
@@ -545,6 +731,7 @@
       if (res.ok && !json?.error) {
         showTxModal = false;
         txNotes = "";
+        txSaver = "Mempelai Bersama (CPP & CPW)";
         await invalidateAll();
       } else {
         txErrorMsg =
@@ -570,6 +757,7 @@
     editTxActual = tx.actualAmount;
     editTxDepositType = tx.depositType || "mandatory";
     editTxInstrument = tx.instrument || "bank";
+    editTxSaver = tx.saver || "Mempelai Bersama (CPP & CPW)";
     editTxNotes = tx.notes || "";
     editTxErrorMsg = "";
     showEditModal = true;
@@ -591,6 +779,7 @@
             actualAmount: Number(editTxActual),
             depositType: editTxDepositType,
             instrument: editTxInstrument,
+            saver: editTxSaver,
             notes: editTxNotes || undefined,
           }),
         },
@@ -669,6 +858,42 @@
       class: "bg-rose-50 text-rose-800 border-rose-200",
     },
   };
+
+  const saverBadgeMeta: Record<
+    string,
+    { label: string; class: string; iconClass: string }
+  > = {
+    "Mempelai Bersama (CPP & CPW)": {
+      label: "Mempelai Bersama",
+      class: "bg-amber-50 text-amber-900 border-amber-200",
+      iconClass: "text-amber-700",
+    },
+    "Mempelai Pria (CPP)": {
+      label: "Mempelai Pria (CPP)",
+      class: "bg-sky-50 text-sky-900 border-sky-200",
+      iconClass: "text-sky-700",
+    },
+    "Mempelai Wanita (CPW)": {
+      label: "Mempelai Wanita (CPW)",
+      class: "bg-rose-50 text-rose-900 border-rose-200",
+      iconClass: "text-rose-700",
+    },
+    "Keluarga Pria": {
+      label: "Keluarga Pria",
+      class: "bg-indigo-50 text-indigo-900 border-indigo-200",
+      iconClass: "text-indigo-700",
+    },
+    "Keluarga Wanita": {
+      label: "Keluarga Wanita",
+      class: "bg-purple-50 text-purple-900 border-purple-200",
+      iconClass: "text-purple-700",
+    },
+    "Lainnya": {
+      label: "Lainnya",
+      class: "bg-stone-100 text-stone-800 border-stone-200",
+      iconClass: "text-stone-600",
+    },
+  };
 </script>
 
 <div class="space-y-6 max-w-7xl mx-auto pb-16">
@@ -697,7 +922,7 @@
         onclick={() => {
           if (goalData?.goal) {
             targetInput = goalData.goal.savingsTarget;
-            currentInput = goalData.goal.currentSavings;
+            currentInput = portfolio.total > 0 ? portfolio.total : goalData.goal.currentSavings;
             if (goalData.goal.startDate) {
               startDateInput =
                 typeof goalData.goal.startDate === "string"
@@ -1218,6 +1443,141 @@
       </div>
     </div>
 
+    <!-- 2B. PEMISAHAN TABUNGAN MENURUT PIHAK YANG MENABUNG (KONTRIBUSI TABUNGAN) -->
+    <div
+      class="bg-white rounded-xl border border-stone-200 shadow-2xs p-5 sm:p-6 space-y-5"
+    >
+      <div
+        class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 pb-3 border-b border-stone-100"
+      >
+        <div class="flex items-center gap-2.5">
+          <div
+            class="w-8 h-8 rounded-lg bg-stone-100 flex items-center justify-center text-stone-700 shrink-0"
+          >
+            <Users class="w-4 h-4 text-stone-700" />
+          </div>
+          <div>
+            <h2 class="font-bold text-sm text-stone-900 flex items-center gap-2">
+              Pemisahan Pihak yang Menabung
+              <span
+                class="px-2 py-0.5 text-[10px] font-semibold bg-stone-100 text-stone-700 rounded-full"
+              >
+                {saverBreakdown.activeContributorsCount} Pihak Berkontribusi
+              </span>
+            </h2>
+            <p class="text-[11px] text-stone-500 mt-0.5">
+              Rincian akumulasi tabungan dari masing-masing pihak (CPP, CPW, Tabungan Bersama, maupun Keluarga)
+            </p>
+          </div>
+        </div>
+
+        <div class="text-left sm:text-right">
+          <span class="text-[11px] text-stone-400 block font-medium"
+            >Total Tabungan Terkumpul</span
+          >
+          <span class="text-base font-bold text-stone-900 tabular-nums">
+            {formatRupiah(saverBreakdown.total)}
+          </span>
+        </div>
+      </div>
+
+      <!-- Multi-Segment Visual Proportional Bar Kontribusi -->
+      <div class="space-y-1.5">
+        <div
+          class="flex justify-between items-center text-xs text-stone-500 font-medium"
+        >
+          <span>Proporsi Kontribusi Antar Pihak</span>
+          <span class="text-[11px] text-stone-400">Total 100% Porsi Tabungan</span>
+        </div>
+        <div
+          class="w-full h-3 bg-stone-100 rounded-full overflow-hidden flex shadow-inner"
+        >
+          {#each saverBreakdown.items as item}
+            {#if item.percentage > 0}
+              <div
+                class="{item.barBg} h-full transition-all duration-500 first:rounded-l-full last:rounded-r-full"
+                style="width: {item.percentage}%"
+                title="{item.name}: {formatRupiah(item.amount)} ({Math.round(
+                  item.percentage,
+                )}%)"
+              ></div>
+            {/if}
+          {/each}
+        </div>
+      </div>
+
+      <!-- Grid Cards untuk Setiap Pihak Penabung -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {#each saverBreakdown.items as item}
+          <div
+            class="p-4 rounded-xl border transition-all {item.amount > 0
+              ? 'bg-stone-50/70 border-stone-200 shadow-2xs'
+              : 'bg-stone-50/20 border-dashed border-stone-200/60 opacity-60'} space-y-2.5"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <div
+                  class="w-7 h-7 rounded-lg flex items-center justify-center border {item.badgeClass}"
+                >
+                  {#if item.iconType === "both"}
+                    <HeartHandshake class="w-3.5 h-3.5" />
+                  {:else if item.iconType === "groom" || item.iconType === "bride"}
+                    <User class="w-3.5 h-3.5" />
+                  {:else}
+                    <Users class="w-3.5 h-3.5" />
+                  {/if}
+                </div>
+                <div>
+                  <h3 class="font-bold text-xs text-stone-900 leading-tight">
+                    {item.name}
+                  </h3>
+                  <span class="text-[10px] text-stone-400 block leading-tight">
+                    {item.shortRole}
+                  </span>
+                </div>
+              </div>
+
+              <span
+                class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums border {item.badgeClass}"
+              >
+                {Math.round(item.percentage)}%
+              </span>
+            </div>
+
+            <div>
+              <div
+                class="text-base sm:text-lg font-bold text-stone-900 tabular-nums"
+              >
+                {formatRupiah(item.amount)}
+              </div>
+              <div
+                class="flex items-center justify-between text-[10px] text-stone-500 mt-1"
+              >
+                <span
+                  >{item.count > 0
+                    ? `${item.count} kali setoran`
+                    : "Belum ada setoran"}</span
+                >
+                {#if item.mandatoryTotal > 0 && item.extraTotal > 0}
+                  <span class="text-stone-400">
+                    Wajib: {formatRupiah(item.mandatoryTotal)}
+                  </span>
+                {/if}
+              </div>
+            </div>
+
+            <!-- Mini Progress Bar per Kartu -->
+            <div class="w-full h-1.5 bg-stone-200/70 rounded-full overflow-hidden">
+              <div
+                class="{item.barBg} h-full rounded-full transition-all duration-300"
+                style="width: {item.percentage}%"
+              ></div>
+            </div>
+          </div>
+        {/each}
+      </div>
+    </div>
+
     <!-- 3. METRIC KPI CARDS -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
@@ -1681,6 +2041,17 @@
 
         <!-- Filter Bar -->
         <div class="flex flex-wrap items-center gap-2">
+          <!-- Filter Pihak Penabung -->
+          <select
+            bind:value={tableFilterSaver}
+            class="px-2.5 py-1 text-xs border border-stone-300 rounded-lg bg-white text-stone-700 cursor-pointer"
+          >
+            <option value="all">Semua Pihak Penabung</option>
+            {#each SAVER_OPTIONS as opt}
+              <option value={opt}>{opt}</option>
+            {/each}
+          </select>
+
           <!-- Filter Tipe -->
           <select
             bind:value={tableFilterType}
@@ -1720,6 +2091,7 @@
             >
               <tr>
                 <th class="px-5 py-3 font-semibold">Tanggal & Bulan</th>
+                <th class="px-4 py-3 font-semibold">Yang Menabung</th>
                 <th class="px-4 py-3 font-semibold">Instrumen Aset</th>
                 <th class="px-4 py-3 font-semibold">Tipe Setoran</th>
                 <th class="px-4 py-3 font-semibold text-right">Nominal</th>
@@ -1733,6 +2105,9 @@
                   depositTypeBadges[tx.depositType] ||
                   depositTypeBadges.mandatory}
                 {@const isLoss = tx.depositType === "investment_loss"}
+                {@const saverKey = tx.saver || "Mempelai Bersama (CPP & CPW)"}
+                {@const sMeta =
+                  saverBadgeMeta[saverKey] || saverBadgeMeta["Lainnya"]}
                 <tr class="hover:bg-stone-50/70 transition-colors">
                   <!-- Tanggal & Bulan -->
                   <td
@@ -1754,6 +2129,22 @@
                         { month: "long", year: "numeric" },
                       )}
                     </span>
+                  </td>
+
+                  <!-- Yang Menabung -->
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <div
+                      class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border {sMeta.class}"
+                    >
+                      {#if saverKey.includes("Bersama")}
+                        <HeartHandshake class="w-3 h-3 {sMeta.iconClass}" />
+                      {:else if saverKey.includes("Keluarga")}
+                        <Users class="w-3 h-3 {sMeta.iconClass}" />
+                      {:else}
+                        <User class="w-3 h-3 {sMeta.iconClass}" />
+                      {/if}
+                      <span>{sMeta.label}</span>
+                    </div>
                   </td>
 
                   <!-- Instrumen -->
@@ -1988,6 +2379,24 @@
           </div>
         </div>
 
+        <div>
+          <label
+            for="txSaver"
+            class="block text-xs font-medium text-stone-700 mb-1"
+          >
+            Pihak yang Menabung
+          </label>
+          <select
+            id="txSaver"
+            bind:value={txSaver}
+            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+          >
+            {#each SAVER_OPTIONS as opt}
+              <option value={opt}>{opt}</option>
+            {/each}
+          </select>
+        </div>
+
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label
@@ -2123,6 +2532,24 @@
               <option value="other">Lainnya</option>
             </select>
           </div>
+        </div>
+
+        <div>
+          <label
+            for="eTxSaver"
+            class="block text-xs font-medium text-stone-700 mb-1"
+          >
+            Pihak yang Menabung
+          </label>
+          <select
+            id="eTxSaver"
+            bind:value={editTxSaver}
+            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 bg-white"
+          >
+            {#each SAVER_OPTIONS as opt}
+              <option value={opt}>{opt}</option>
+            {/each}
+          </select>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
