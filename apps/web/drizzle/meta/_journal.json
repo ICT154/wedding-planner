@@ -15,6 +15,13 @@
       "when": 1790829076385,
       "tag": "0001_handy_dragon_lord",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1791289227548,
+      "tag": "0002_solid_lionheart",
+      "breakpoints": true
     }
   ]
 }
