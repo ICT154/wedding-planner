@@ -40,6 +40,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>Masuk - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="min-h-[80vh] flex flex-col justify-center items-center px-4">
   <div
     class="max-w-md w-full bg-white rounded-xl shadow-xs border border-stone-200 p-8"

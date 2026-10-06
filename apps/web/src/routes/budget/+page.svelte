@@ -22,6 +22,7 @@
   import User from "lucide-svelte/icons/user";
   import Layers from "lucide-svelte/icons/layers";
   import Info from "lucide-svelte/icons/info";
+  import Wallet from "lucide-svelte/icons/wallet";
 
   let { data } = $props();
 
@@ -520,14 +521,24 @@
   }
 </script>
 
+<svelte:head>
+  <title>Budget & Anggaran - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6">
   <!-- Header & Actions -->
   <div
-    class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+    class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-stone-200 shadow-2xs"
   >
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-stone-900">
-        Alokasi Anggaran & Pengeluaran
+      <div
+        class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[11px] font-medium mb-1.5"
+      >
+        <Wallet class="w-3.5 h-3.5 text-stone-600" />
+        <span>Manajemen Anggaran & Biaya</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
+        Budget & Alokasi Anggaran
       </h1>
       <p class="text-xs text-stone-500 mt-1">
         Pengawasan menyeluruh alokasi anggaran: Rencana (Planned) &rarr;

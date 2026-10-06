@@ -78,10 +78,7 @@
 </script>
 
 <svelte:head>
-  <title
-    >Undangan Pernikahan — {inv.wedding?.groomName || "Groom"} & {inv.wedding
-      ?.brideName || "Bride"}</title
-  >
+  <title>Undangan Pernikahan — {inv.wedding?.groomName || "Groom"} & {inv.wedding?.brideName || "Bride"}</title>
 </svelte:head>
 
 <div

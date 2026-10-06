@@ -51,6 +51,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>Daftar Akun - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="min-h-[85vh] flex flex-col justify-center items-center px-4 py-8">
   <div
     class="max-w-md w-full bg-white rounded-xl shadow-xs border border-stone-200 p-8"

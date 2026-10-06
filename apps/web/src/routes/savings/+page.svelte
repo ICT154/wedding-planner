@@ -896,6 +896,10 @@
   };
 </script>
 
+<svelte:head>
+  <title>Tabungan Pernikahan - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6 max-w-7xl mx-auto pb-16">
   <!-- Header -->
   <div
@@ -909,7 +913,7 @@
         <span>Manajemen Tabungan Pernikahan</span>
       </div>
       <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-        Perencanaan Tabungan & Target Bulanan
+        Tabungan & Target Bulanan
       </h1>
       <p class="text-xs text-stone-500 mt-1">
         Simulasi proyeksi, cicilan tabungan wajib berkala, dan pelacak

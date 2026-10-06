@@ -539,6 +539,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>Vendor Pernikahan - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6 max-w-7xl mx-auto pb-16">
   <!-- Header -->
   <div
@@ -550,7 +554,7 @@
         <span>Manajemen Rekanan & Vendor Pernikahan</span>
       </div>
       <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-        Database & Evaluasi Vendor
+        Vendor & Rekanan Pernikahan
       </h1>
       <p class="text-xs text-stone-500 mt-1">
         Kelola database vendor, catatan negosiasi lengkap (WYSIWYG), pembaruan status cepat, dan simulasi skor rekomendasi

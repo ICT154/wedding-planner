@@ -12,6 +12,7 @@
   import Loader2 from "lucide-svelte/icons/loader-2";
   import Save from "lucide-svelte/icons/save";
   import Clock from "lucide-svelte/icons/clock";
+  import Settings from "lucide-svelte/icons/settings";
   import CurrencyInput from "$lib/components/CurrencyInput.svelte";
 
   let { data } = $props();
@@ -136,11 +137,19 @@
   }
 </script>
 
+<svelte:head>
+  <title>Pengaturan - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6 max-w-5xl mx-auto">
   <!-- Page Header -->
-  <div>
-    <h1 class="text-2xl font-bold tracking-tight text-stone-900">
-      Pengaturan & Profil Pernikahan
+  <div class="bg-white p-5 rounded-xl border border-stone-200 shadow-2xs">
+    <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[11px] font-medium mb-1.5">
+      <Settings class="w-3.5 h-3.5 text-stone-600" />
+      <span>Konfigurasi Akun & Acara</span>
+    </div>
+    <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
+      Pengaturan Pernikahan
     </h1>
     <p class="text-xs text-stone-500 mt-1">
       Sesuaikan nama kedua mempelai, tanggal pelaksanaan acara, kota lokasi, dan target anggaran.

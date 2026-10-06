@@ -285,6 +285,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>To Do & Berkas - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6 max-w-7xl mx-auto pb-16">
   <!-- Header & Actions -->
   <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-stone-200 shadow-2xs">

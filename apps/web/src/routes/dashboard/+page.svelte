@@ -16,6 +16,7 @@
   import BarChart3 from "lucide-svelte/icons/bar-chart-3";
   import PieChart from "lucide-svelte/icons/pie-chart";
   import Settings from "lucide-svelte/icons/settings";
+  import LayoutDashboard from "lucide-svelte/icons/layout-dashboard";
 
   let { data } = $props();
   const kpi = $derived(data.kpi);
@@ -43,6 +44,10 @@
   let hoveredMonth = $state<any>(null);
 </script>
 
+<svelte:head>
+  <title>Dashboard - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6">
   {#if !kpi}
     <div class="bg-white rounded-xl p-8 text-center border border-stone-200">
@@ -63,8 +68,8 @@
             <div
               class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-800 border border-stone-700 rounded-md text-[11px] font-medium text-stone-300"
             >
-              <Clock class="w-3.5 h-3.5 text-[#c29b38]" />
-              <span>Hitung Mundur Hari H</span>
+              <LayoutDashboard class="w-3.5 h-3.5 text-[#c29b38]" />
+              <span>Dashboard Pernikahan</span>
             </div>
             {#if data.wedding?.groomName || data.wedding?.brideName}
               <div
@@ -73,13 +78,20 @@
                 <span>{data.wedding?.groomName || "Groom"} & {data.wedding?.brideName || "Bride"}</span>
               </div>
             {/if}
+            <div
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-800 border border-stone-700 rounded-md text-[11px] font-medium text-stone-300"
+            >
+              <Clock class="w-3.5 h-3.5 text-[#c29b38]" />
+              <span>Hitung Mundur Hari H</span>
+            </div>
           </div>
           <h1
             class="text-2xl sm:text-3xl font-bold tracking-tight text-stone-50 font-serif"
           >
-            {formatDateId(kpi.weddingDate)}
+            Dashboard Pernikahan
           </h1>
           <p class="text-xs text-stone-400 mt-1.5">
+            Pelaksanaan: <strong class="text-amber-200 font-semibold">{formatDateId(kpi.weddingDate)}</strong> &bull;
             {#if kpi.daysRemaining > 0}
               Tersisa <strong class="text-stone-200 font-semibold"
                 >{kpi.daysRemaining} hari</strong

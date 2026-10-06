@@ -172,7 +172,26 @@
   );
 </script>
 
+<svelte:head>
+  <title>Check-in Hari H - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6 max-w-4xl mx-auto">
+  <!-- Header Title -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-stone-200 shadow-2xs">
+    <div>
+      <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[11px] font-medium mb-1.5">
+        <QrCode class="w-3.5 h-3.5 text-stone-600" />
+        <span>Buku Tamu Digital & Presensi</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
+        Check-in Hari H
+      </h1>
+      <p class="text-xs text-stone-500 mt-1">
+        Pindai QR code undangan atau cari nama tamu untuk mencatat kehadiran tamu secara real-time di hari H
+      </p>
+    </div>
+  </div>
   <!-- Network status banner if offline -->
   {#if !isOnline}
     <div

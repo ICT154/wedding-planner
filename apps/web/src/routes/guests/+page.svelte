@@ -517,18 +517,28 @@
   }
 </script>
 
+<svelte:head>
+  <title>Tamu & RSVP - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6">
   <!-- Header -->
   <div
-    class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+    class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-stone-200 shadow-2xs"
   >
     <div>
-      <h1 class="text-2xl font-bold tracking-tight text-stone-900">
-        Manajemen Tamu & Undangan
+      <div
+        class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[11px] font-medium mb-1.5"
+      >
+        <Users class="w-3.5 h-3.5 text-stone-600" />
+        <span>Daftar Undangan & Konfirmasi Kehadiran</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
+        Tamu & RSVP Undangan
       </h1>
       <p class="text-xs text-stone-500 mt-1">
         Kelola kelompok keluarga/tamu, distribusi undangan WhatsApp terstruktur,
-        dan pemantauan RSVP
+        dan pemantauan status RSVP
       </p>
     </div>
 

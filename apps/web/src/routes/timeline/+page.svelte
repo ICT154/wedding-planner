@@ -24,6 +24,7 @@
   import X from "lucide-svelte/icons/x";
   import Building2 from "lucide-svelte/icons/building-2";
   import ArrowLeft from "lucide-svelte/icons/arrow-left";
+  import CalendarCheck from "lucide-svelte/icons/calendar-check";
 
   let { data } = $props();
 
@@ -512,13 +513,21 @@
   }
 </script>
 
+<svelte:head>
+  <title>Timeline & Rundown - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6">
   <!-- Header Bar -->
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-stone-200 shadow-2xs">
     <div>
-      <div class="flex items-center gap-2">
-        <h1 class="text-2xl font-bold tracking-tight text-stone-900">
-          Timeline & Checklist Pernikahan
+      <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[11px] font-medium mb-1.5">
+        <CalendarCheck class="w-3.5 h-3.5 text-stone-600" />
+        <span>Jadwal & Rundown Acara</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
+          Timeline & Rundown Pernikahan
         </h1>
         {#if weddingDateStr}
           <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300">
@@ -528,7 +537,7 @@
         {/if}
       </div>
       <p class="text-xs text-stone-500 mt-1">
-        Pantau jadwal persiapan, tenggat waktu vendor, dan milestone hitung mundur menuju hari bahagia
+        Pantau jadwal persiapan, tenggat waktu vendor, kalender bulanan, dan milestone hitung mundur menuju hari bahagia
       </p>
     </div>
 

@@ -421,20 +421,24 @@
   }
 </script>
 
+<svelte:head>
+  <title>WO vs DIY - Personal Wedding Planner</title>
+</svelte:head>
+
 <div class="space-y-6">
   <!-- Page Header -->
   <div
-    class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-stone-200 pb-5"
+    class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-stone-200 shadow-2xs"
   >
     <div>
       <div
         class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-100 border border-stone-200 rounded-md text-[11px] font-medium text-stone-700 mb-2"
       >
         <Scale class="w-3.5 h-3.5 text-[#c29b38]" />
-        <span>Decision Making Engine &bull; WO vs DIY Comparator</span>
+        <span>Decision Making Engine &bull; WO vs DIY</span>
       </div>
-      <h1 class="text-2xl font-bold tracking-tight text-stone-900">
-        Komparator Wedding Organizer & Pilihan Mandiri (DIY)
+      <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
+        Komparator WO vs DIY
       </h1>
       <p class="text-xs text-stone-500 mt-1 max-w-2xl">
         Bandingkan paket antardua atau lebih WO (Bronze, Silver, Gold), kelola
