@@ -222,7 +222,7 @@
 <style>
   .wysiwyg-content:empty:before {
     content: attr(data-placeholder);
-    color: #a8a29e;
+    color: #a79c8a;
     pointer-events: none;
     display: block;
   }
@@ -231,7 +231,7 @@
   :global(.prose-vendor h3) {
     font-size: 0.925rem;
     font-weight: 700;
-    color: #1c1917;
+    color: #15211b;
     margin-top: 0.5rem;
     margin-bottom: 0.25rem;
   }
@@ -264,13 +264,13 @@
 
   :global(.wysiwyg-content blockquote),
   :global(.prose-vendor blockquote) {
-    border-left: 3px solid #d6d3d1;
+    border-left: 3px solid #8f7440;
     padding-left: 0.75rem;
-    color: #57534e;
+    color: #5c5447;
     font-style: italic;
     margin-top: 0.35rem;
     margin-bottom: 0.35rem;
-    background-color: #fafaf9;
+    background-color: #faf6ed;
     padding-top: 0.25rem;
     padding-bottom: 0.25rem;
     border-radius: 0 0.25rem 0.25rem 0;
@@ -278,7 +278,7 @@
 
   :global(.wysiwyg-content a),
   :global(.prose-vendor a) {
-    color: #0f766e;
+    color: #8f7440;
     text-decoration: underline;
     font-weight: 500;
   }
@@ -288,6 +288,6 @@
   :global(.prose-vendor b),
   :global(.prose-vendor strong) {
     font-weight: 700;
-    color: #1c1917;
+    color: #15211b;
   }
 </style>

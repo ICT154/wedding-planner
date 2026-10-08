@@ -52,7 +52,7 @@
       <div
         class="w-10 h-10 rounded-xl bg-stone-900 text-stone-100 mx-auto flex items-center justify-center mb-3"
       >
-        <Heart class="w-5 h-5 text-[#c29b38]" />
+        <Heart class="w-5 h-5 text-[#8f7440]" />
       </div>
       <h1 class="text-xl font-bold tracking-tight text-stone-900">
         Masuk ke Planner

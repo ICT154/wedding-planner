@@ -68,7 +68,7 @@
             <div
               class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-800 border border-stone-700 rounded-md text-[11px] font-medium text-stone-300"
             >
-              <LayoutDashboard class="w-3.5 h-3.5 text-[#c29b38]" />
+              <LayoutDashboard class="w-3.5 h-3.5 text-[#8f7440]" />
               <span>Dashboard Pernikahan</span>
             </div>
             {#if data.wedding?.groomName || data.wedding?.brideName}
@@ -81,7 +81,7 @@
             <div
               class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stone-800 border border-stone-700 rounded-md text-[11px] font-medium text-stone-300"
             >
-              <Clock class="w-3.5 h-3.5 text-[#c29b38]" />
+              <Clock class="w-3.5 h-3.5 text-[#8f7440]" />
               <span>Hitung Mundur Hari H</span>
             </div>
           </div>
@@ -126,7 +126,7 @@
             class="inline-flex flex-col items-center justify-center gap-1.5 bg-stone-800/80 hover:bg-stone-700 text-stone-300 hover:text-white rounded-xl p-4 border border-stone-700 transition-colors text-center min-w-[110px]"
             title="Ubah Tanggal Pernikahan & Nama Mempelai di Pengaturan"
           >
-            <Settings class="w-5 h-5 text-[#c29b38]" />
+            <Settings class="w-5 h-5 text-[#8f7440]" />
             <span class="text-[11px] font-medium">Ubah Profil</span>
           </a>
         </div>

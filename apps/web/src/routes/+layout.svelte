@@ -44,21 +44,21 @@
   }
 </script>
 
-<div class="min-h-screen flex flex-col bg-[#fcfbf9] text-stone-900">
+<div class="min-h-screen flex flex-col bg-[#faf6ed] text-stone-900">
   {#if !isPublicPage && data.user}
-    <header class="bg-white border-b border-stone-200 sticky top-0 z-40">
+    <header class="bg-[#fefefe] border-b border-stone-200 sticky top-0 z-40">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between items-center h-16">
           <div class="flex items-center space-x-3">
             <div
               class="w-8 h-8 rounded-lg bg-stone-900 text-stone-100 flex items-center justify-center"
             >
-              <Heart class="w-4 h-4 text-[#c29b38]" />
+              <Heart class="w-4 h-4 text-[#8f7440]" />
             </div>
             <div>
               <a
                 href="/dashboard"
-                class="font-semibold text-sm tracking-tight text-stone-900 hover:text-[#947124] transition-colors"
+                class="font-semibold text-sm tracking-tight text-stone-900 hover:text-[#8f7440] transition-colors"
               >
                 {#if data.wedding?.groomName || data.wedding?.brideName}
                   {data.wedding?.groomName || "Groom"} & {data.wedding
@@ -122,7 +122,7 @@
             >
               <Icon
                 class="w-3.5 h-3.5 {active
-                  ? 'text-[#c29b38]'
+                  ? 'text-[#8f7440]'
                   : 'text-stone-400'}"
               />
               <span>{item.name}</span>
@@ -138,7 +138,7 @@
   </main>
 
   <footer
-    class="border-t border-stone-200 bg-white py-4 text-center text-xs text-stone-500"
+    class="border-t border-stone-200 bg-[#fefefe] py-4 text-center text-xs text-stone-500"
   >
     Personal Wedding Planner &bull; Enterprise-grade Wedding Management
     Architecture

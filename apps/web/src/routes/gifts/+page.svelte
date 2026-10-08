@@ -267,7 +267,7 @@
     <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b border-stone-100 pb-3">
       <div class="flex items-center gap-2.5">
         <div class="w-8 h-8 rounded-lg bg-stone-100 text-stone-700 flex items-center justify-center">
-          <Scale class="w-4 h-4 text-[#c29b38]" />
+          <Scale class="w-4 h-4 text-[#8f7440]" />
         </div>
         <div>
           <h2 class="text-xs font-bold text-stone-900 uppercase tracking-wider">
@@ -346,7 +346,7 @@
       </div>
       <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden border border-stone-200/50">
         <div
-          class="h-full rounded-full transition-all duration-500 {data.summary.recoveryRate >= 100 ? 'bg-emerald-600' : 'bg-[#c29b38]'}"
+          class="h-full rounded-full transition-all duration-500 {data.summary.recoveryRate >= 100 ? 'bg-emerald-600' : 'bg-[#8f7440]'}"
           style="width: {Math.min(100, data.summary.recoveryRate)}%"
         ></div>
       </div>

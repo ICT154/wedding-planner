@@ -1,14 +1,48 @@
 @import "tailwindcss";
 
+@theme {
+  --color-wedding-bg: #faf6ed;
+  --color-wedding-pine: #2c3834;
+  --color-wedding-gold: #8f7440;
+  --color-wedding-white: #fefefe;
+  --color-wedding-dark: #15211b;
+
+  --color-stone-50: #faf6ed;
+  --color-stone-100: #f4eee2;
+  --color-stone-200: #e5ded2;
+  --color-stone-300: #cfc5b5;
+  --color-stone-400: #a79c8a;
+  --color-stone-500: #7e7362;
+  --color-stone-600: #5c5447;
+  --color-stone-700: #424e49;
+  --color-stone-800: #2c3834;
+  --color-stone-900: #15211b;
+  --color-stone-950: #0d1612;
+
+  --color-amber-50: #faf7f0;
+  --color-amber-100: #f3ecd9;
+  --color-amber-200: #e6d6b2;
+  --color-amber-300: #d4bc86;
+  --color-amber-400: #bca061;
+  --color-amber-500: #a3864d;
+  --color-amber-600: #8f7440;
+  --color-amber-700: #735d33;
+  --color-amber-800: #5c4a29;
+  --color-amber-900: #4a3c22;
+  --color-amber-950: #2a2213;
+}
+
 @layer base {
   :root {
-    --wedding-primary: #947124;
-    --wedding-primary-hover: #785a1a;
-    --wedding-bg: #fcfbf9;
-    --wedding-card: #ffffff;
-    --wedding-text: #1c1917;
-    --wedding-muted: #78716c;
-    --wedding-border: #e7e5e4;
+    --wedding-primary: #8f7440;
+    --wedding-primary-hover: #735d33;
+    --wedding-bg: #faf6ed;
+    --wedding-card: #fefefe;
+    --wedding-text: #15211b;
+    --wedding-muted: #5c5447;
+    --wedding-border: #e5ded2;
+    --wedding-pine: #2c3834;
+    --wedding-dark: #15211b;
   }
 
   body {

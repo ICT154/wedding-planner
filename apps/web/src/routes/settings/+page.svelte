@@ -162,10 +162,10 @@
       Tampilan Langsung di Aplikasi & Undangan
     </div>
 
-    <div class="bg-[#faf8f5] p-5 rounded-xl border border-stone-200/80 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div class="bg-[#faf6ed] p-5 rounded-xl border border-stone-200/80 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div class="space-y-1">
         <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/70">
-          <Heart class="w-3.5 h-3.5 text-[#947124]" />
+          <Heart class="w-3.5 h-3.5 text-[#8f7440]" />
           <span>Pasangan Calon Pengantin</span>
         </div>
         <h2 class="text-xl sm:text-2xl font-serif font-bold text-stone-900">
@@ -206,7 +206,7 @@
       <div class="pb-3 border-b border-stone-100 flex items-center justify-between">
         <div>
           <h2 class="text-sm font-bold text-stone-900 uppercase tracking-tight flex items-center gap-2">
-            <Heart class="w-4 h-4 text-[#947124]" />
+            <Heart class="w-4 h-4 text-[#8f7440]" />
             Informasi Pernikahan & Hari H
           </h2>
           <p class="text-xs text-stone-500 mt-0.5">

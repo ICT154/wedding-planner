@@ -82,7 +82,7 @@
 </svelte:head>
 
 <div
-  class="min-h-screen bg-[#fcfbf9] py-12 px-4 flex flex-col items-center justify-center font-sans antialiased text-stone-900"
+  class="min-h-screen bg-[#faf6ed] py-12 px-4 flex flex-col items-center justify-center font-sans antialiased text-stone-900"
 >
   <div
     class="max-w-md w-full bg-white rounded-2xl shadow-xs border border-stone-200/90 p-8 space-y-6"

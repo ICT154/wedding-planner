@@ -1715,7 +1715,7 @@
                 y1={tier.y}
                 x2={chartData.svgWidth - 30}
                 y2={tier.y}
-                stroke="#e7e5e4"
+                stroke="#e5ded2"
                 stroke-dasharray="3,3"
                 stroke-width="1"
               />
@@ -1724,7 +1724,7 @@
                 y={tier.y + 4}
                 font-size="10"
                 text-anchor="end"
-                fill="#78716c"
+                fill="#7e7362"
                 font-family="monospace"
               >
                 {tier.val >= 1000000
@@ -1737,7 +1737,7 @@
             <path
               d={chartData.idealPath}
               fill="none"
-              stroke="#a8a29e"
+              stroke="#a79c8a"
               stroke-width="2"
               stroke-dasharray="5,4"
             />
@@ -1757,11 +1757,11 @@
               stroke-linejoin="round"
             />
 
-            <!-- 4. Future Projection Line (Amber dashed) -->
+            <!-- 4. Future Projection Line (Gold dashed) -->
             <path
               d={chartData.projectedPath}
               fill="none"
-              stroke="#d97706"
+              stroke="#8f7440"
               stroke-width="2.5"
               stroke-dasharray="6,4"
               stroke-linecap="round"
@@ -1774,7 +1774,7 @@
                 y={chartData.svgHeight - 12}
                 font-size="10"
                 text-anchor="middle"
-                fill={pt.monthStr === activeMonthFilter ? "#1c1917" : "#78716c"}
+                fill={pt.monthStr === activeMonthFilter ? "#15211b" : "#7e7362"}
                 font-weight={pt.monthStr === activeMonthFilter ? "700" : "500"}
               >
                 {pt.monthLabel}
@@ -1793,8 +1793,8 @@
                 cx={pt.x}
                 cy={dotY}
                 r={pt.monthStr === activeMonthFilter ? 5.5 : 4}
-                fill={isProj ? "#d97706" : "#059669"}
-                stroke="#ffffff"
+                fill={isProj ? "#8f7440" : "#059669"}
+                stroke="#fefefe"
                 stroke-width="2"
                 class="transition-all hover:scale-125 cursor-pointer"
               />
