@@ -21,10 +21,13 @@
   import Square from "lucide-svelte/icons/square";
   import FileText from "lucide-svelte/icons/file-text";
   import Check from "lucide-svelte/icons/check";
+  import Pencil from "lucide-svelte/icons/pencil";
+  import Trash2 from "lucide-svelte/icons/trash-2";
 
   let { data } = $props();
 
   let showAddModal = $state(false);
+  let showEditModal = $state(false);
   let showQrModal = $state(false);
   let selectedQrGroup = $state<any>(null);
   let qrDataUrl = $state("");
@@ -37,6 +40,21 @@
   let invitationType = $state<"digital" | "physical" | "both">("digital");
   let additionalGuests = $state<string[]>([]);
   let tempGuestName = $state("");
+
+  // Edit Group Form
+  let editingGroup = $state<any>(null);
+  let editGroupName = $state("");
+  let editContactPhone = $state("");
+  let editRelationshipCategory = $state("family_bride");
+  let editNotes = $state("");
+  let editInvitationType = $state<"digital" | "physical" | "both">("digital");
+  let editIsPhysicalDelivered = $state(false);
+  let editRsvpStatus = $state<"pending" | "attending" | "not_attending" | "maybe" | "checked_in">("pending");
+  let editAttendeesCount = $state(1);
+  let editAdditionalGuests = $state<string[]>([]);
+  let editTempGuestName = $state("");
+  let isSavingEdit = $state(false);
+  let isDeleting = $state(false);
 
   // Multi-select / Checklist State
   let selectedGroupIds = $state<Record<string, boolean>>({});
@@ -515,6 +533,153 @@
     });
     await invalidateAll();
   }
+
+  function openEditModal(group: any) {
+    editingGroup = group;
+    editGroupName = group.groupName || "";
+    editContactPhone = group.contactPhone || "";
+    editRelationshipCategory = group.relationshipCategory || "family_bride";
+    editNotes = group.notes || "";
+    editInvitationType = group.invitation?.invitationType || "digital";
+    editIsPhysicalDelivered = Boolean(group.invitation?.isPhysicalDelivered);
+    editRsvpStatus = group.invitation?.rsvp?.status || "pending";
+    editAttendeesCount = group.invitation?.rsvp?.attendeesCount ?? 1;
+
+    // Additional members: non-primary guests
+    const nonPrimary = (group.guests || []).filter((g: any) => !g.isPrimaryContact);
+    editAdditionalGuests = nonPrimary.map((g: any) => g.name);
+    editTempGuestName = "";
+    showEditModal = true;
+  }
+
+  function addEditGuestToList() {
+    if (editTempGuestName.trim()) {
+      editAdditionalGuests = [...editAdditionalGuests, editTempGuestName.trim()];
+      editTempGuestName = "";
+    }
+  }
+
+  async function handleSaveEdit(e: SubmitEvent) {
+    e.preventDefault();
+    if (!editingGroup) return;
+
+    isSavingEdit = true;
+    try {
+      const guestsPayload = [
+        { name: editGroupName, phone: editContactPhone || null, isPrimaryContact: true },
+        ...editAdditionalGuests.map((n) => ({
+          name: n,
+          phone: null,
+          isPrimaryContact: false,
+        })),
+      ];
+
+      const res = await fetch(
+        `/api/weddings/${data.weddingId}/guest-groups/${editingGroup.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            groupName: editGroupName,
+            contactPhone: editContactPhone || null,
+            relationshipCategory: editRelationshipCategory,
+            notes: editNotes || null,
+            invitationType: editInvitationType,
+            isPhysicalDelivered: editIsPhysicalDelivered,
+            rsvpStatus: editRsvpStatus,
+            attendeesCount: editRsvpStatus === "attending" ? editAttendeesCount : 1,
+            guests: guestsPayload,
+          }),
+        }
+      );
+
+      const json = await res.json();
+      if (res.ok) {
+        showEditModal = false;
+        editingGroup = null;
+        sendFeedback = `Data tamu "${editGroupName}" berhasil diperbarui.`;
+        await invalidateAll();
+      } else {
+        alert(json.error?.message || "Gagal memperbarui data tamu");
+      }
+    } catch (err: any) {
+      alert(err?.message || "Terjadi kesalahan saat menyimpan perubahan");
+    } finally {
+      isSavingEdit = false;
+    }
+  }
+
+  async function handleDeleteGroup(group: any) {
+    if (
+      !confirm(
+        `Hapus data tamu "${group.groupName}"? Seluruh data undangan, QR pass, dan riwayat RSVP terkait akan dihapus secara permanen.`
+      )
+    ) {
+      return;
+    }
+
+    isDeleting = true;
+    try {
+      const res = await fetch(
+        `/api/weddings/${data.weddingId}/guest-groups/${group.id}`,
+        {
+          method: "DELETE",
+        }
+      );
+      const json = await res.json();
+      if (res.ok) {
+        if (selectedGroupIds[group.id]) {
+          delete selectedGroupIds[group.id];
+        }
+        sendFeedback = `Tamu "${group.groupName}" berhasil dihapus.`;
+        await invalidateAll();
+      } else {
+        alert(json.error?.message || "Gagal menghapus data tamu");
+      }
+    } catch (err: any) {
+      alert(err?.message || "Terjadi kesalahan saat menghapus");
+    } finally {
+      isDeleting = false;
+    }
+  }
+
+  async function handleBulkDelete() {
+    if (selectedCount === 0) return;
+    const count = selectedCount;
+    if (
+      !confirm(
+        `Hapus ${count} kelompok tamu terpilih beserta seluruh data undangan & RSVP terkait? Tindakan ini tidak dapat dibatalkan.`
+      )
+    ) {
+      return;
+    }
+
+    isDeleting = true;
+    try {
+      const ids = Object.keys(selectedGroupIds).filter(
+        (id) => selectedGroupIds[id]
+      );
+      const results = await Promise.all(
+        ids.map((id) =>
+          fetch(`/api/weddings/${data.weddingId}/guest-groups/${id}`, {
+            method: "DELETE",
+          })
+        )
+      );
+      const allOk = results.every((r) => r.ok);
+      selectedGroupIds = {};
+      if (allOk) {
+        sendFeedback = `Berhasil menghapus ${ids.length} kelompok tamu terpilih.`;
+      } else {
+        sendFeedback = `Sebagian kelompok tamu berhasil dihapus.`;
+      }
+      await invalidateAll();
+    } catch (err: any) {
+      alert(err?.message || "Terjadi kesalahan saat menghapus data terpilih");
+    } finally {
+      isDeleting = false;
+    }
+  }
 </script>
 
 <svelte:head>
@@ -815,11 +980,19 @@
       <div class="flex items-center gap-2">
         <button
           onclick={sendSelectedWa}
-          disabled={isSendingWa}
+          disabled={isSendingWa || isDeleting}
           class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           <Send class="w-3.5 h-3.5" />
           <span>{isSendingWa ? "Mengirim..." : `Kirim WA ke Tamu Terpilih (${selectedCount})`}</span>
+        </button>
+        <button
+          onclick={handleBulkDelete}
+          disabled={isSendingWa || isDeleting}
+          class="px-3.5 py-1.5 bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+        >
+          <Trash2 class="w-3.5 h-3.5" />
+          <span>{isDeleting ? "Menghapus..." : `Hapus Terpilih (${selectedCount})`}</span>
         </button>
         <button
           onclick={() => (selectedGroupIds = {})}
@@ -1006,6 +1179,15 @@
                 </td>
 
                 <td class="px-4 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                  <!-- Edit Tamu -->
+                  <button
+                    onclick={() => openEditModal(group)}
+                    title="Ubah / Edit Data Tamu"
+                    class="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-md transition-colors inline-block cursor-pointer"
+                  >
+                    <Pencil class="w-3.5 h-3.5" />
+                  </button>
+
                   <!-- Kirim WA Individual -->
                   <button
                     onclick={() => sendSingleWa(group)}
@@ -1050,6 +1232,16 @@
                       Set Batal
                     </button>
                   {/if}
+
+                  <!-- Hapus Tamu -->
+                  <button
+                    onclick={() => handleDeleteGroup(group)}
+                    disabled={isDeleting}
+                    title="Hapus Data Tamu"
+                    class="p-1.5 bg-stone-100 hover:bg-rose-100 hover:text-rose-700 text-stone-700 rounded-md transition-colors inline-block cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 class="w-3.5 h-3.5 text-rose-600" />
+                  </button>
                 </td>
               </tr>
             {/each}
@@ -1227,6 +1419,283 @@
           >
             Simpan Tamu
           </button>
+        </div>
+      </form>
+    </div>
+  </div>
+{/if}
+
+<!-- Modal Edit Kelompok Tamu -->
+{#if showEditModal && editingGroup}
+  <div
+    class="fixed inset-0 bg-stone-900/50 flex items-center justify-center p-4 z-50 overflow-y-auto"
+  >
+    <div
+      class="bg-[#fefefe] rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-stone-200 my-8"
+    >
+      <div
+        class="flex justify-between items-center pb-3 border-b border-stone-100"
+      >
+        <div class="flex items-center gap-2">
+          <div
+            class="w-7 h-7 rounded-lg bg-stone-100 flex items-center justify-center text-stone-700"
+          >
+            <Pencil class="w-3.5 h-3.5 text-[#8f7440]" />
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-stone-900">
+              Edit Data Tamu / Undangan
+            </h3>
+            <p class="text-[11px] text-stone-500">
+              ID Kelompok: <span class="font-mono">{editingGroup.id}</span>
+            </p>
+          </div>
+        </div>
+        <button
+          onclick={() => (showEditModal = false)}
+          class="text-stone-400 hover:text-stone-600 cursor-pointer p-1"
+        >
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+
+      <form onsubmit={handleSaveEdit} class="space-y-3.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label
+              for="editGroupName"
+              class="block font-medium text-stone-700 mb-1"
+            >
+              Nama Tamu / Keluarga Utama <span class="text-rose-500">*</span>
+            </label>
+            <input
+              id="editGroupName"
+              type="text"
+              bind:value={editGroupName}
+              required
+              placeholder="Contoh: Keluarga Bpk. Bambang"
+              class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-stone-900"
+            />
+          </div>
+
+          <div>
+            <label
+              for="editContactPhone"
+              class="block font-medium text-stone-700 mb-1"
+            >
+              Nomor WhatsApp
+            </label>
+            <input
+              id="editContactPhone"
+              type="tel"
+              bind:value={editContactPhone}
+              placeholder="081234567890"
+              class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50 font-mono focus:bg-white focus:outline-none focus:ring-1 focus:ring-stone-900"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label
+              for="editRelationshipCategory"
+              class="block font-medium text-stone-700 mb-1"
+            >
+              Kategori Relasi
+            </label>
+            <select
+              id="editRelationshipCategory"
+              bind:value={editRelationshipCategory}
+              class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-stone-900"
+            >
+              <option value="family_bride">Keluarga Mempelai Wanita</option>
+              <option value="family_groom">Keluarga Mempelai Pria</option>
+              <option value="friend_bride">Teman Mempelai Wanita</option>
+              <option value="friend_groom">Teman Mempelai Pria</option>
+              <option value="colleague">Rekan Kerja</option>
+              <option value="other">Lainnya</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="editInvitationType"
+              class="block font-medium text-stone-700 mb-1"
+            >
+              Pilihan Format Undangan
+            </label>
+            <select
+              id="editInvitationType"
+              bind:value={editInvitationType}
+              class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-stone-900"
+            >
+              <option value="digital">Undangan Digital (WhatsApp)</option>
+              <option value="physical">Undangan Fisik (Cetak)</option>
+              <option value="both">Keduanya (Digital & Fisik)</option>
+            </select>
+          </div>
+        </div>
+
+        {#if editInvitationType === "physical" || editInvitationType === "both"}
+          <div class="p-3 bg-stone-50 rounded-lg border border-stone-200">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                bind:checked={editIsPhysicalDelivered}
+                class="rounded border-stone-300 text-stone-900 focus:ring-stone-900 cursor-pointer"
+              />
+              <span class="text-stone-800 font-medium">
+                Undangan fisik sudah diserahkan / terdistribusi
+              </span>
+            </label>
+          </div>
+        {/if}
+
+        <!-- Status RSVP & Pax -->
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-stone-50/80 rounded-xl border border-stone-200/80"
+        >
+          <div>
+            <label
+              for="editRsvpStatus"
+              class="block font-medium text-stone-700 mb-1"
+            >
+              Status Konfirmasi RSVP
+            </label>
+            <select
+              id="editRsvpStatus"
+              bind:value={editRsvpStatus}
+              class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-stone-900"
+            >
+              <option value="pending">Belum Konfirmasi (Pending)</option>
+              <option value="attending">Hadir (Attending)</option>
+              <option value="not_attending">Tidak Hadir (Declined)</option>
+              <option value="maybe">Mungkin Hadir (Maybe)</option>
+              <option value="checked_in">Sudah Check-In di Lokasi</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="editAttendeesCount"
+              class="block font-medium text-stone-700 mb-1"
+            >
+              Jumlah Pax Tamu Hadir
+            </label>
+            <input
+              id="editAttendeesCount"
+              type="number"
+              min="0"
+              max="50"
+              bind:value={editAttendeesCount}
+              disabled={editRsvpStatus !== "attending" &&
+                editRsvpStatus !== "checked_in"}
+              class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white disabled:bg-stone-100 disabled:text-stone-400 focus:outline-none focus:ring-1 focus:ring-stone-900 font-mono"
+            />
+          </div>
+        </div>
+
+        <!-- Anggota Tambahan -->
+        <div>
+          <label
+            for="editTempGuestName"
+            class="block font-medium text-stone-700 mb-1"
+          >
+            Anggota Keluarga Tambahan
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="editTempGuestName"
+              type="text"
+              bind:value={editTempGuestName}
+              placeholder="Nama anggota lain..."
+              onkeydown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addEditGuestToList();
+                }
+              }}
+              class="flex-1 px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50 focus:bg-white focus:outline-none"
+            />
+            <button
+              type="button"
+              onclick={addEditGuestToList}
+              class="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-lg font-medium cursor-pointer transition-colors"
+            >
+              Tambah
+            </button>
+          </div>
+
+          {#if editAdditionalGuests.length > 0}
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              {#each editAdditionalGuests as ag, idx}
+                <span
+                  class="px-2.5 py-1 bg-stone-100 border border-stone-200 text-stone-800 rounded-md text-[11px] flex items-center gap-1.5"
+                >
+                  <span>{ag}</span>
+                  <button
+                    type="button"
+                    onclick={() =>
+                      (editAdditionalGuests = editAdditionalGuests.filter(
+                        (_, i) => i !== idx,
+                      ))}
+                    class="text-stone-400 hover:text-rose-600 font-bold ml-0.5 cursor-pointer"
+                    title="Hapus anggota"
+                  >
+                    &times;
+                  </button>
+                </span>
+              {/each}
+            </div>
+          {/if}
+        </div>
+
+        <div>
+          <label for="editNotes" class="block font-medium text-stone-700 mb-1">
+            Catatan Tambahan
+          </label>
+          <textarea
+            id="editNotes"
+            bind:value={editNotes}
+            rows="2"
+            placeholder="Catatan meja, nomor tempat duduk, plus-one, dll..."
+            class="w-full px-3 py-2 border border-stone-300 rounded-lg bg-stone-50/50 focus:bg-white focus:outline-none"
+          ></textarea>
+        </div>
+
+        <div
+          class="flex items-center justify-between pt-3 border-t border-stone-100"
+        >
+          <button
+            type="button"
+            onclick={() => handleDeleteGroup(editingGroup)}
+            class="px-3 py-2 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <Trash2 class="w-3.5 h-3.5" />
+            <span>Hapus Tamu</span>
+          </button>
+
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick={() => (showEditModal = false)}
+              class="px-3 py-2 border border-stone-300 text-stone-600 rounded-lg hover:bg-stone-50 cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={isSavingEdit}
+              class="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-semibold rounded-lg shadow-2xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {#if isSavingEdit}
+                <Loader2 class="w-3.5 h-3.5 animate-spin" />
+                <span>Menyimpan...</span>
+              {:else}
+                <span>Simpan Perubahan</span>
+              {/if}
+            </button>
+          </div>
         </div>
       </form>
     </div>
