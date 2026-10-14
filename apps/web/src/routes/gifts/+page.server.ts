@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
-import { guestGifts, guestGroups, guests, budgetItems, weddings } from '$lib/server/db/schema';
-import { eq, desc } from 'drizzle-orm';
+import { guestGifts, guestGroups, guests, budgetItems, weddings, auditLogs } from '$lib/server/db/schema';
+import { eq, desc, and, sql } from 'drizzle-orm';
 import { redirect } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -30,6 +30,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			receivedBy: guestGifts.receivedBy,
 			notes: guestGifts.notes,
 			createdAt: guestGifts.createdAt,
+			updatedAt: guestGifts.updatedAt,
 			groupName: guestGroups.groupName,
 			relationshipCategory: guestGroups.relationshipCategory
 		})
@@ -38,13 +39,61 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.where(eq(guestGifts.weddingId, weddingId))
 		.orderBy(desc(guestGifts.receivedAt));
 
+	// 1b. Hitung jumlah revisi/edit dari audit_logs
+	const auditCounts = await db
+		.select({
+			entityId: auditLogs.entityId,
+			count: sql<number>`count(*)`.as('count'),
+		})
+		.from(auditLogs)
+		.where(
+			and(
+				eq(auditLogs.weddingId, weddingId),
+				eq(auditLogs.entityType, 'guest_gift'),
+				eq(auditLogs.action, 'gift.update')
+			)
+		)
+		.groupBy(auditLogs.entityId);
+
+	const updateCountMap = new Map(auditCounts.map((r) => [r.entityId, Number(r.count)]));
+
+	const enrichedGifts = gifts.map((item) => {
+		const logsCount = updateCountMap.get(item.id) || 0;
+		const isTimeEdited =
+			item.updatedAt && item.createdAt
+				? Math.abs(new Date(item.updatedAt).getTime() - new Date(item.createdAt).getTime()) > 2000
+				: false;
+		const editCount = logsCount > 0 ? logsCount : (isTimeEdited ? 1 : 0);
+		return {
+			...item,
+			editCount,
+			isEdited: editCount > 0,
+		};
+	});
+
+	// 1c. Hitung jumlah tanda kasih yang dihapus
+	const [deletedCountRow] = await db
+		.select({
+			count: sql<number>`count(*)`.as('count'),
+		})
+		.from(auditLogs)
+		.where(
+			and(
+				eq(auditLogs.weddingId, weddingId),
+				eq(auditLogs.entityType, 'guest_gift'),
+				eq(auditLogs.action, 'gift.delete')
+			)
+		);
+
+	const deletedCount = Number(deletedCountRow?.count || 0);
+
 	// 2. Hitung KPI Ringkasan Tanda Kasih
 	let totalCash = 0;
 	let totalTransfer = 0;
 	let physicalGiftCount = 0;
 	let monetaryGiversCount = 0;
 
-	for (const item of gifts) {
+	for (const item of enrichedGifts) {
 		const amt = Number(item.amount ?? 0);
 		if (item.giftType === 'cash') {
 			totalCash += amt;
@@ -112,14 +161,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	return {
 		weddingId,
-		gifts,
+		gifts: enrichedGifts,
 		guestGroups: rawGroups,
+		deletedCount,
 		summary: {
 			totalAmount,
 			totalCash,
 			totalTransfer,
 			physicalGiftCount,
-			totalGivers: gifts.length,
+			totalGivers: enrichedGifts.length,
 			monetaryGiversCount,
 			totalGuestsCount,
 			totalBudget,
