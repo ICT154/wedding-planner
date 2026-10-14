@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
-import { savingsGoals, savingsTransactions } from '$lib/server/db/schema';
-import { eq } from 'drizzle-orm';
+import { savingsGoals, savingsTransactions, auditLogs } from '$lib/server/db/schema';
+import { eq, and, sql } from 'drizzle-orm';
 import { ok, created, notFound, forbidden, validationError } from '$lib/server/utils/response';
 import { requireMember, requireOwner } from '$lib/server/utils/guards';
 import { generateId } from '$lib/server/utils/ulid';
@@ -28,12 +28,44 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 		.where(eq(savingsTransactions.savingsGoalId, goal.id))
 		.orderBy(savingsTransactions.transactionMonth, savingsTransactions.createdAt);
 
-	const portfolioNet = txList.reduce((sum, t: any) => {
+	// Ambil jumlah revisi/edit dari audit_logs
+	const auditCounts = await db
+		.select({
+			entityId: auditLogs.entityId,
+			count: sql<number>`count(*)`.as('count'),
+		})
+		.from(auditLogs)
+		.where(
+			and(
+				eq(auditLogs.weddingId, params.id),
+				eq(auditLogs.entityType, 'savings_transaction'),
+				eq(auditLogs.action, 'savings_transaction.update')
+			)
+		)
+		.groupBy(auditLogs.entityId);
+
+	const updateCountMap = new Map(auditCounts.map((r) => [r.entityId, Number(r.count)]));
+
+	const enrichedTxList = txList.map((t) => {
+		const logsCount = updateCountMap.get(t.id) || 0;
+		const isTimeEdited =
+			t.updatedAt && t.createdAt
+				? Math.abs(new Date(t.updatedAt).getTime() - new Date(t.createdAt).getTime()) > 2000
+				: false;
+		const editCount = logsCount > 0 ? logsCount : (isTimeEdited ? 1 : 0);
+		return {
+			...t,
+			editCount,
+			isEdited: editCount > 0,
+		};
+	});
+
+	const portfolioNet = enrichedTxList.reduce((sum, t: any) => {
 		const amt = Number(t.actualAmount) || 0;
 		if (t.depositType === 'investment_loss') return sum - amt;
 		return sum + amt;
 	}, 0);
-	const realCurrentSavings = txList.length > 0 ? portfolioNet : goal.currentSavings;
+	const realCurrentSavings = enrichedTxList.length > 0 ? portfolioNet : goal.currentSavings;
 
 	// Ambil wedding date untuk kalkulasi
 	const { weddings } = await import('$lib/server/db/schema');
@@ -48,11 +80,11 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 				savingsTarget: goal.savingsTarget,
 				currentSavings: realCurrentSavings,
 				weddingDate: new Date(wedding.weddingDate),
-				transactions: txList,
+				transactions: enrichedTxList,
 			})
 		: null;
 
-	return ok({ goal, transactions: txList, calculation, weddingDate: wedding?.weddingDate });
+	return ok({ goal, transactions: enrichedTxList, calculation, weddingDate: wedding?.weddingDate });
 };
 
 const createGoalSchema = z.object({

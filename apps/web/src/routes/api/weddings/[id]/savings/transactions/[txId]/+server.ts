@@ -9,6 +9,7 @@ import {
   validationError,
 } from "$lib/server/utils/response";
 import { requireMember } from "$lib/server/utils/guards";
+import { createAuditLog } from "$lib/server/utils/audit";
 import { z } from "zod";
 
 const updateTxSchema = z.object({
@@ -26,7 +27,7 @@ const updateTxSchema = z.object({
 });
 
 // PATCH /api/weddings/:id/savings/transactions/:txId
-export const PATCH: RequestHandler = async ({ params, request, locals }) => {
+export const PATCH: RequestHandler = async ({ params, request, locals, getClientAddress }) => {
   const guard = requireMember(locals);
   if (!guard.ok) return guard.error;
   if (guard.weddingId !== params.id) return forbidden();
@@ -109,11 +110,49 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     .where(eq(savingsTransactions.id, params.txId))
     .limit(1);
 
+  // Catat riwayat perubahan ke audit_logs lengkap dengan IP dan User-Agent
+  let ip = "127.0.0.1";
+  try {
+    ip = getClientAddress();
+  } catch {
+    const xff = request.headers.get("x-forwarded-for");
+    ip = xff ? xff.split(",")[0].trim() : (request.headers.get("x-real-ip") || "127.0.0.1");
+  }
+  const userAgent = request.headers.get("user-agent") || "Unknown Device";
+
+  await createAuditLog({
+    weddingId: params.id,
+    userId: guard.user.id,
+    action: "savings_transaction.update",
+    entityType: "savings_transaction",
+    entityId: params.txId,
+    oldValues: {
+      transactionMonth: existing.transactionMonth,
+      targetAmount: existing.targetAmount,
+      actualAmount: existing.actualAmount,
+      depositType: existing.depositType,
+      instrument: existing.instrument,
+      saver: existing.saver,
+      notes: existing.notes,
+    },
+    newValues: {
+      transactionMonth: updated.transactionMonth,
+      targetAmount: updated.targetAmount,
+      actualAmount: updated.actualAmount,
+      depositType: updated.depositType,
+      instrument: updated.instrument,
+      saver: updated.saver,
+      notes: updated.notes,
+    },
+    ipAddress: ip,
+    userAgent,
+  });
+
   return ok(updated);
 };
 
 // DELETE /api/weddings/:id/savings/transactions/:txId
-export const DELETE: RequestHandler = async ({ params, locals }) => {
+export const DELETE: RequestHandler = async ({ params, request, locals, getClientAddress }) => {
   const guard = requireMember(locals);
   if (!guard.ok) return guard.error;
   if (guard.weddingId !== params.id) return forbidden();
@@ -155,6 +194,35 @@ export const DELETE: RequestHandler = async ({ params, locals }) => {
         updatedAt: new Date(),
       })
       .where(eq(savingsGoals.id, existing.savingsGoalId));
+  });
+
+  // Catat audit log penghapusan transaksi
+  let ip = "127.0.0.1";
+  try {
+    ip = getClientAddress();
+  } catch {
+    const xff = request.headers.get("x-forwarded-for");
+    ip = xff ? xff.split(",")[0].trim() : (request.headers.get("x-real-ip") || "127.0.0.1");
+  }
+  const userAgent = request.headers.get("user-agent") || "Unknown Device";
+
+  await createAuditLog({
+    weddingId: params.id,
+    userId: guard.user.id,
+    action: "savings_transaction.delete",
+    entityType: "savings_transaction",
+    entityId: params.txId,
+    oldValues: {
+      transactionMonth: existing.transactionMonth,
+      targetAmount: existing.targetAmount,
+      actualAmount: existing.actualAmount,
+      depositType: existing.depositType,
+      instrument: existing.instrument,
+      saver: existing.saver,
+      notes: existing.notes,
+    },
+    ipAddress: ip,
+    userAgent,
   });
 
   return ok({ message: "Transaksi tabungan berhasil dihapus" });
