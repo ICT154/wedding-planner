@@ -26,6 +26,9 @@
   import Users from "lucide-svelte/icons/users";
   import User from "lucide-svelte/icons/user";
   import HeartHandshake from "lucide-svelte/icons/heart-handshake";
+  import ArrowUpDown from "lucide-svelte/icons/arrow-up-down";
+  import ArrowUp from "lucide-svelte/icons/arrow-up";
+  import ArrowDown from "lucide-svelte/icons/arrow-down";
   import X from "lucide-svelte/icons/x";
 
   let { data } = $props();
@@ -894,6 +897,88 @@
       iconClass: "text-stone-600",
     },
   };
+
+  // Sorting State for Riwayat Transaksi Table
+  type TxSortKey =
+    | "no"
+    | "date"
+    | "saver"
+    | "instrument"
+    | "type"
+    | "amount"
+    | "notes";
+  let txSortKey = $state<TxSortKey>("date");
+  let txSortDirection = $state<"asc" | "desc">("desc");
+
+  function toggleTxSort(key: TxSortKey) {
+    if (txSortKey === key) {
+      txSortDirection = txSortDirection === "asc" ? "desc" : "asc";
+    } else {
+      txSortKey = key;
+      txSortDirection = key === "amount" || key === "date" ? "desc" : "asc";
+    }
+  }
+
+  // Derived: Filtered & Sorted transactions table
+  const sortedTransactions = $derived.by(() => {
+    const list = [...filteredTransactions];
+    return list.sort((a: any, b: any) => {
+      let cmp = 0;
+      if (txSortKey === "no") {
+        const rawList = goalData?.transactions || [];
+        const idxA = rawList.indexOf(a);
+        const idxB = rawList.indexOf(b);
+        cmp = idxA - idxB;
+      } else if (txSortKey === "date") {
+        const timeA = new Date(a.transactionMonth).getTime();
+        const timeB = new Date(b.transactionMonth).getTime();
+        cmp = timeA - timeB;
+      } else if (txSortKey === "saver") {
+        const sA = (a.saver || "Mempelai Bersama (CPP & CPW)").toLowerCase();
+        const sB = (b.saver || "Mempelai Bersama (CPP & CPW)").toLowerCase();
+        cmp = sA.localeCompare(sB, "id");
+      } else if (txSortKey === "instrument") {
+        const iA = (
+          instrumentLabels[a.instrument] ||
+          a.instrument ||
+          ""
+        ).toLowerCase();
+        const iB = (
+          instrumentLabels[b.instrument] ||
+          b.instrument ||
+          ""
+        ).toLowerCase();
+        cmp = iA.localeCompare(iB, "id");
+      } else if (txSortKey === "type") {
+        const tA = (
+          depositTypeBadges[a.depositType]?.label ||
+          a.depositType ||
+          ""
+        ).toLowerCase();
+        const tB = (
+          depositTypeBadges[b.depositType]?.label ||
+          b.depositType ||
+          ""
+        ).toLowerCase();
+        cmp = tA.localeCompare(tB, "id");
+      } else if (txSortKey === "amount") {
+        const valA =
+          a.depositType === "investment_loss"
+            ? -Number(a.actualAmount || 0)
+            : Number(a.actualAmount || 0);
+        const valB =
+          b.depositType === "investment_loss"
+            ? -Number(b.actualAmount || 0)
+            : Number(b.actualAmount || 0);
+        cmp = valA - valB;
+      } else if (txSortKey === "notes") {
+        const nA = (a.notes || "").toLowerCase();
+        const nB = (b.notes || "").toLowerCase();
+        cmp = nA.localeCompare(nB, "id");
+      }
+      return txSortDirection === "asc" ? cmp : -cmp;
+    });
+  });
 </script>
 
 <svelte:head>
@@ -1080,7 +1165,7 @@
       </div>
 
       {#if monthlyTracker}
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <!-- Col 1: Target Wajib Bulan Ini -->
           <div class="p-3.5 bg-stone-50 rounded-lg border border-stone-100">
             <span class="text-[11px] font-medium text-stone-500 block"
@@ -1133,50 +1218,9 @@
             </span>
             <span class="text-[10px] text-stone-400 mt-0.5 block">
               {monthlyTracker.mandatoryRemaining > 0
-                ? "Bisa dicicil kapan saja"
+                ? "Bisa dicicil kapan saja via tombol Catat Setoran"
                 : "Target wajib terpenuhi"}
             </span>
-          </div>
-
-          <!-- Col 4: Aksi Cepat Cicil -->
-          <div
-            class="p-3.5 bg-stone-50 rounded-lg border border-stone-100 flex flex-col justify-center gap-2"
-          >
-            {#if monthlyTracker.mandatoryRemaining > 0}
-              <button
-                onclick={() => {
-                  txTarget = monthlyTracker.targetWajib;
-                  txActual = monthlyTracker.mandatoryRemaining;
-                  txDepositType = "mandatory";
-                  txInstrument = "bank";
-                  txNotes = `Cicilan tabungan wajib bulan ${activeMonthFilter}`;
-                  txMonth = `${activeMonthFilter}-01`;
-                  txErrorMsg = "";
-                  showTxModal = true;
-                }}
-                class="w-full py-2 px-3 bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
-              >
-                <Plus class="w-3.5 h-3.5" />
-                <span>+ Cicil Tabungan Wajib</span>
-              </button>
-            {:else}
-              <button
-                onclick={() => {
-                  txTarget = 0;
-                  txActual = 1000000;
-                  txDepositType = "extra";
-                  txInstrument = "bank";
-                  txNotes = "Pemasukan tambahan / bonus";
-                  txMonth = `${activeMonthFilter}-01`;
-                  txErrorMsg = "";
-                  showTxModal = true;
-                }}
-                class="w-full py-2 px-3 bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
-              >
-                <Sparkles class="w-3.5 h-3.5" />
-                <span>+ Pemasukan Lain / Bonus</span>
-              </button>
-            {/if}
           </div>
         </div>
 
@@ -2094,17 +2138,152 @@
               class="bg-stone-50/60 text-stone-500 border-b border-stone-100 uppercase text-[10px]"
             >
               <tr>
-                <th class="px-5 py-3 font-semibold">Tanggal & Bulan</th>
-                <th class="px-4 py-3 font-semibold">Yang Menabung</th>
-                <th class="px-4 py-3 font-semibold">Instrumen Aset</th>
-                <th class="px-4 py-3 font-semibold">Tipe Setoran</th>
-                <th class="px-4 py-3 font-semibold text-right">Nominal</th>
-                <th class="px-4 py-3 font-semibold">Keterangan / Catatan</th>
+                <!-- 0. No -->
+                <th
+                  onclick={() => toggleTxSort("no")}
+                  class="w-14 px-3 py-3 font-semibold text-center cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                  title="Urutkan berdasarkan Nomor"
+                >
+                  <div class="inline-flex items-center justify-center gap-1">
+                    <span>No</span>
+                    {#if txSortKey === "no"}
+                      {#if txSortDirection === "asc"}
+                        <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                      {:else}
+                        <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                      {/if}
+                    {:else}
+                      <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                    {/if}
+                  </div>
+                </th>
+
+                <!-- 1. Tanggal & Bulan -->
+                <th
+                  onclick={() => toggleTxSort("date")}
+                  class="px-5 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                  title="Urutkan berdasarkan Tanggal"
+                >
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>Tanggal & Bulan</span>
+                    {#if txSortKey === "date"}
+                      {#if txSortDirection === "asc"}
+                        <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                      {:else}
+                        <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                      {/if}
+                    {:else}
+                      <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                    {/if}
+                  </div>
+                </th>
+
+                <!-- 2. Yang Menabung -->
+                <th
+                  onclick={() => toggleTxSort("saver")}
+                  class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                  title="Urutkan berdasarkan Yang Menabung"
+                >
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>Yang Menabung</span>
+                    {#if txSortKey === "saver"}
+                      {#if txSortDirection === "asc"}
+                        <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                      {:else}
+                        <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                      {/if}
+                    {:else}
+                      <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                    {/if}
+                  </div>
+                </th>
+
+                <!-- 3. Instrumen Aset -->
+                <th
+                  onclick={() => toggleTxSort("instrument")}
+                  class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                  title="Urutkan berdasarkan Instrumen Aset"
+                >
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>Instrumen Aset</span>
+                    {#if txSortKey === "instrument"}
+                      {#if txSortDirection === "asc"}
+                        <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                      {:else}
+                        <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                      {/if}
+                    {:else}
+                      <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                    {/if}
+                  </div>
+                </th>
+
+                <!-- 4. Tipe Setoran -->
+                <th
+                  onclick={() => toggleTxSort("type")}
+                  class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                  title="Urutkan berdasarkan Tipe Setoran"
+                >
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>Tipe Setoran</span>
+                    {#if txSortKey === "type"}
+                      {#if txSortDirection === "asc"}
+                        <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                      {:else}
+                        <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                      {/if}
+                    {:else}
+                      <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                    {/if}
+                  </div>
+                </th>
+
+                <!-- 5. Nominal -->
+                <th
+                  onclick={() => toggleTxSort("amount")}
+                  class="px-4 py-3 font-semibold text-right cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                  title="Urutkan berdasarkan Nominal"
+                >
+                  <div class="inline-flex items-center justify-end gap-1.5 w-full">
+                    <span>Nominal</span>
+                    {#if txSortKey === "amount"}
+                      {#if txSortDirection === "asc"}
+                        <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                      {:else}
+                        <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                      {/if}
+                    {:else}
+                      <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                    {/if}
+                  </div>
+                </th>
+
+                <!-- 6. Keterangan / Catatan -->
+                <th
+                  onclick={() => toggleTxSort("notes")}
+                  class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                  title="Urutkan berdasarkan Keterangan / Catatan"
+                >
+                  <div class="inline-flex items-center gap-1.5">
+                    <span>Keterangan / Catatan</span>
+                    {#if txSortKey === "notes"}
+                      {#if txSortDirection === "asc"}
+                        <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                      {:else}
+                        <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                      {/if}
+                    {:else}
+                      <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                    {/if}
+                  </div>
+                </th>
+
+                <!-- 7. Aksi -->
                 <th class="px-4 py-3 font-semibold text-center">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-stone-100">
-              {#each filteredTransactions as tx}
+              {#each sortedTransactions as tx, idx}
                 {@const badge =
                   depositTypeBadges[tx.depositType] ||
                   depositTypeBadges.mandatory}
@@ -2113,6 +2292,13 @@
                 {@const sMeta =
                   saverBadgeMeta[saverKey] || saverBadgeMeta["Lainnya"]}
                 <tr class="hover:bg-stone-50/70 transition-colors">
+                  <!-- No -->
+                  <td
+                    class="w-14 px-3 py-3 text-center text-stone-500 font-mono text-[11px]"
+                  >
+                    {idx + 1}
+                  </td>
+
                   <!-- Tanggal & Bulan -->
                   <td
                     class="px-5 py-3 font-medium text-stone-900 whitespace-nowrap"
