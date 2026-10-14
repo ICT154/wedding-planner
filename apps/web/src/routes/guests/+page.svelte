@@ -23,6 +23,12 @@
   import Check from "lucide-svelte/icons/check";
   import Pencil from "lucide-svelte/icons/pencil";
   import Trash2 from "lucide-svelte/icons/trash-2";
+  import Search from "lucide-svelte/icons/search";
+  import ArrowUpDown from "lucide-svelte/icons/arrow-up-down";
+  import ArrowUp from "lucide-svelte/icons/arrow-up";
+  import ArrowDown from "lucide-svelte/icons/arrow-down";
+  import Filter from "lucide-svelte/icons/filter";
+  import RotateCcw from "lucide-svelte/icons/rotate-ccw";
 
   let { data } = $props();
 
@@ -56,6 +62,140 @@
   let isSavingEdit = $state(false);
   let isDeleting = $state(false);
 
+  // Category mapping
+  const categoryLabels: Record<string, string> = {
+    family_bride: "Keluarga Wanita",
+    family_groom: "Keluarga Pria",
+    friend_bride: "Teman Wanita",
+    friend_groom: "Teman Pria",
+    colleague: "Rekan Kerja",
+    other: "Lainnya",
+  };
+
+  // Search & Filters State
+  let searchQuery = $state("");
+  let filterCategory = $state("all");
+  let filterInvitationType = $state("all");
+  let filterRsvpStatus = $state("all");
+  let filterDeliveryStatus = $state("all");
+
+  function resetFilters() {
+    searchQuery = "";
+    filterCategory = "all";
+    filterInvitationType = "all";
+    filterRsvpStatus = "all";
+    filterDeliveryStatus = "all";
+  }
+
+  // Sorting State
+  type GuestSortKey =
+    | "no"
+    | "name"
+    | "guestsCount"
+    | "phone"
+    | "invitationType"
+    | "deliveryStatus"
+    | "rsvpStatus";
+
+  let guestSortKey = $state<GuestSortKey>("no");
+  let guestSortDirection = $state<"asc" | "desc">("asc");
+
+  function toggleGuestSort(key: GuestSortKey) {
+    if (guestSortKey === key) {
+      guestSortDirection = guestSortDirection === "asc" ? "desc" : "asc";
+    } else {
+      guestSortKey = key;
+      guestSortDirection = "asc";
+    }
+  }
+
+  // Derived: Filtered & Sorted Groups
+  const filteredAndSortedGroups = $derived.by(() => {
+    let list = (data.groups || []) as any[];
+
+    // 1. Text Search Filter
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      list = list.filter((g) => {
+        const nameMatch = (g.groupName || "").toLowerCase().includes(q);
+        const phoneMatch = (g.contactPhone || "").toLowerCase().includes(q);
+        const notesMatch = (g.notes || "").toLowerCase().includes(q);
+        const catMatch = (
+          categoryLabels[g.relationshipCategory] ||
+          g.relationshipCategory ||
+          ""
+        )
+          .toLowerCase()
+          .includes(q);
+        const guestsMatch = (g.guests || []).some((guest: any) =>
+          (guest.name || "").toLowerCase().includes(q)
+        );
+        return nameMatch || phoneMatch || notesMatch || catMatch || guestsMatch;
+      });
+    }
+
+    // 2. Filter Category
+    if (filterCategory !== "all") {
+      list = list.filter((g) => g.relationshipCategory === filterCategory);
+    }
+
+    // 3. Filter Format Undangan
+    if (filterInvitationType !== "all") {
+      list = list.filter(
+        (g) => (g.invitation?.invitationType || "digital") === filterInvitationType
+      );
+    }
+
+    // 4. Filter Status RSVP
+    if (filterRsvpStatus !== "all") {
+      list = list.filter((g) => {
+        const status = g.invitation?.rsvp?.status || "pending";
+        return status === filterRsvpStatus;
+      });
+    }
+
+    // 5. Filter Status Pengiriman WA
+    if (filterDeliveryStatus !== "all") {
+      list = list.filter((g) => {
+        const status = g.invitation?.deliveryStatus || "pending";
+        return status === filterDeliveryStatus;
+      });
+    }
+
+    // 6. Sorting
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      let cmp = 0;
+      if (guestSortKey === "no") {
+        const rawList = data.groups || [];
+        cmp = rawList.indexOf(a) - rawList.indexOf(b);
+      } else if (guestSortKey === "name") {
+        cmp = (a.groupName || "").localeCompare(b.groupName || "", "id");
+      } else if (guestSortKey === "guestsCount") {
+        const countA = (a.guests || []).length || 1;
+        const countB = (b.guests || []).length || 1;
+        cmp = countA - countB;
+      } else if (guestSortKey === "phone") {
+        cmp = (a.contactPhone || "").localeCompare(b.contactPhone || "");
+      } else if (guestSortKey === "invitationType") {
+        const typeA = a.invitation?.invitationType || "digital";
+        const typeB = b.invitation?.invitationType || "digital";
+        cmp = typeA.localeCompare(typeB);
+      } else if (guestSortKey === "deliveryStatus") {
+        const delA = a.invitation?.deliveryStatus || "pending";
+        const delB = b.invitation?.deliveryStatus || "pending";
+        cmp = delA.localeCompare(delB);
+      } else if (guestSortKey === "rsvpStatus") {
+        const rsvpA = a.invitation?.rsvp?.status || "pending";
+        const rsvpB = b.invitation?.rsvp?.status || "pending";
+        cmp = rsvpA.localeCompare(rsvpB);
+      }
+      return guestSortDirection === "asc" ? cmp : -cmp;
+    });
+
+    return sorted;
+  });
+
   // Multi-select / Checklist State
   let selectedGroupIds = $state<Record<string, boolean>>({});
 
@@ -68,19 +208,23 @@
   );
 
   const isAllSelected = $derived(
-    (data.groups || []).length > 0 &&
-      (data.groups || []).every((g: any) => selectedGroupIds[g.id])
+    filteredAndSortedGroups.length > 0 &&
+      filteredAndSortedGroups.every((g: any) => selectedGroupIds[g.id])
   );
 
   function toggleSelectAll() {
     if (isAllSelected) {
-      selectedGroupIds = {};
-    } else {
-      const map: Record<string, boolean> = {};
-      for (const g of data.groups || []) {
-        map[g.id] = true;
+      const newMap = { ...selectedGroupIds };
+      for (const g of filteredAndSortedGroups) {
+        delete newMap[g.id];
       }
-      selectedGroupIds = map;
+      selectedGroupIds = newMap;
+    } else {
+      const newMap = { ...selectedGroupIds };
+      for (const g of filteredAndSortedGroups) {
+        newMap[g.id] = true;
+      }
+      selectedGroupIds = newMap;
     }
   }
 
@@ -1008,17 +1152,109 @@
   <div
     class="bg-white rounded-xl border border-stone-200 shadow-2xs overflow-hidden"
   >
+    <!-- Header Title & Search Toolbar -->
     <div
-      class="bg-stone-50 px-5 py-3 border-b border-stone-200 flex justify-between items-center"
+      class="bg-stone-50 px-5 py-3.5 border-b border-stone-200 flex flex-col md:flex-row justify-between md:items-center gap-3"
     >
-      <span class="font-semibold text-xs text-stone-900"
-        >Daftar Undangan ({data.groups.length} Kelompok)</span
+      <div>
+        <h2 class="font-bold text-xs tracking-tight text-stone-900 uppercase">
+          Daftar Undangan ({data.groups.length} Kelompok)
+        </h2>
+        <span class="text-xs text-stone-500">
+          Menampilkan <strong class="text-stone-800">{filteredAndSortedGroups.length}</strong> dari {data.groups.length} kelompok ({invitationStats.totalGuestsCount} orang tamu)
+        </span>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative w-full sm:w-72">
+        <Search class="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="text"
+          bind:value={searchQuery}
+          placeholder="Cari nama, anggota, telepon..."
+          class="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-stone-300 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-[#8f7440] focus:border-[#8f7440] text-stone-800 placeholder-stone-400"
+        />
+        {#if searchQuery}
+          <button
+            type="button"
+            onclick={() => (searchQuery = "")}
+            class="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
+            title="Hapus pencarian"
+          >
+            <X class="w-3.5 h-3.5" />
+          </button>
+        {/if}
+      </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div
+      class="bg-stone-50/60 px-5 py-2.5 border-b border-stone-200 flex flex-wrap items-center gap-2 text-xs"
+    >
+      <div class="inline-flex items-center gap-1.5 text-stone-500 text-[11px] font-medium mr-1">
+        <Filter class="w-3 h-3 text-stone-400" />
+        <span>Filter:</span>
+      </div>
+
+      <!-- Filter Kategori -->
+      <select
+        bind:value={filterCategory}
+        class="px-2.5 py-1 text-xs border border-stone-300 rounded-lg bg-white text-stone-700 cursor-pointer"
       >
-      <span class="text-xs text-stone-500">
-        Total Tamu: <strong class="text-stone-800 tabular-nums"
-          >{invitationStats.totalGuestsCount}</strong
-        > Orang
-      </span>
+        <option value="all">Semua Kategori</option>
+        <option value="family_bride">Keluarga Wanita</option>
+        <option value="family_groom">Keluarga Pria</option>
+        <option value="friend_bride">Teman Wanita</option>
+        <option value="friend_groom">Teman Pria</option>
+        <option value="colleague">Rekan Kerja</option>
+        <option value="other">Lainnya</option>
+      </select>
+
+      <!-- Filter Format Undangan -->
+      <select
+        bind:value={filterInvitationType}
+        class="px-2.5 py-1 text-xs border border-stone-300 rounded-lg bg-white text-stone-700 cursor-pointer"
+      >
+        <option value="all">Semua Format Undangan</option>
+        <option value="digital">Undangan Digital</option>
+        <option value="physical">Undangan Fisik</option>
+        <option value="both">Digital + Fisik</option>
+      </select>
+
+      <!-- Filter Status RSVP -->
+      <select
+        bind:value={filterRsvpStatus}
+        class="px-2.5 py-1 text-xs border border-stone-300 rounded-lg bg-white text-stone-700 cursor-pointer"
+      >
+        <option value="all">Semua Status RSVP</option>
+        <option value="attending">Hadir</option>
+        <option value="not_attending">Tidak Hadir</option>
+        <option value="pending">Belum Konfirmasi</option>
+      </select>
+
+      <!-- Filter Status Pengiriman WA -->
+      <select
+        bind:value={filterDeliveryStatus}
+        class="px-2.5 py-1 text-xs border border-stone-300 rounded-lg bg-white text-stone-700 cursor-pointer"
+      >
+        <option value="all">Semua Status WA</option>
+        <option value="sent">Terkirim</option>
+        <option value="pending">Pending</option>
+        <option value="failed">Gagal Kirim</option>
+      </select>
+
+      <!-- Reset Filter Button -->
+      {#if searchQuery || filterCategory !== "all" || filterInvitationType !== "all" || filterRsvpStatus !== "all" || filterDeliveryStatus !== "all"}
+        <button
+          type="button"
+          onclick={resetFilters}
+          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs text-stone-600 bg-stone-200/80 hover:bg-stone-300 hover:text-stone-900 transition-colors cursor-pointer ml-auto"
+          title="Reset semua filter dan pencarian"
+        >
+          <RotateCcw class="w-3 h-3" />
+          <span>Reset Filter</span>
+        </button>
+      {/if}
     </div>
 
     {#if data.groups.length === 0}
@@ -1026,57 +1262,212 @@
         Belum ada data tamu. Klik "Tambah Tamu" untuk mulai menyusun daftar
         undangan.
       </div>
+    {:else if filteredAndSortedGroups.length === 0}
+      <div class="p-10 text-center text-xs text-stone-500 space-y-2">
+        <p class="font-medium text-stone-700">
+          Tidak ada data tamu yang cocok dengan kriteria pencarian atau filter yang dipilih.
+        </p>
+        <button
+          type="button"
+          onclick={resetFilters}
+          class="inline-flex items-center gap-1 px-3 py-1 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+        >
+          <RotateCcw class="w-3.5 h-3.5" />
+          <span>Reset Pencarian & Filter</span>
+        </button>
+      </div>
     {:else}
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs">
           <thead
-            class="bg-stone-50/50 text-stone-500 border-b border-stone-100 uppercase text-[10px]"
+            class="bg-stone-50/70 text-stone-500 border-b border-stone-100 uppercase text-[10px]"
           >
             <tr>
+              <!-- Checkbox -->
               <th class="w-10 px-3 py-3 text-center">
                 <input
                   type="checkbox"
                   checked={isAllSelected}
                   onchange={toggleSelectAll}
-                  title={isAllSelected ? "Hapus semua centang" : "Centang semua tamu"}
-                  class="rounded border-stone-300 text-stone-900 focus:ring-stone-900 cursor-pointer"
+                  title={isAllSelected ? "Hapus semua centang" : "Centang semua tamu yang tampil"}
+                  class="rounded border-stone-300 text-[#8f7440] focus:ring-[#8f7440] cursor-pointer"
                 />
               </th>
-              <th class="px-4 py-3 font-medium">Nama Tamu / Kelompok</th>
-              <th class="px-4 py-3 font-medium">Anggota</th>
-              <th class="px-4 py-3 font-medium">Kontak WhatsApp</th>
-              <th class="px-4 py-3 font-medium">Format Undangan</th>
-              <th class="px-4 py-3 font-medium">Status Pengiriman WA</th>
-              <th class="px-4 py-3 font-medium">Status RSVP</th>
-              <th class="px-4 py-3 text-right font-medium">Aksi</th>
+
+              <!-- No -->
+              <th
+                onclick={() => toggleGuestSort("no")}
+                class="w-12 px-3 py-3 text-center font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                title="Urutkan berdasarkan Nomor"
+              >
+                <div class="inline-flex items-center justify-center gap-1 w-full">
+                  <span>No</span>
+                  {#if guestSortKey === "no"}
+                    {#if guestSortDirection === "asc"}
+                      <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                    {:else}
+                      <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                    {/if}
+                  {:else}
+                    <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                  {/if}
+                </div>
+              </th>
+
+              <!-- Nama Tamu / Kelompok -->
+              <th
+                onclick={() => toggleGuestSort("name")}
+                class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                title="Urutkan berdasarkan Nama Tamu"
+              >
+                <div class="inline-flex items-center gap-1.5">
+                  <span>Nama Tamu / Kelompok</span>
+                  {#if guestSortKey === "name"}
+                    {#if guestSortDirection === "asc"}
+                      <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                    {:else}
+                      <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                    {/if}
+                  {:else}
+                    <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                  {/if}
+                </div>
+              </th>
+
+              <!-- Anggota -->
+              <th
+                onclick={() => toggleGuestSort("guestsCount")}
+                class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                title="Urutkan berdasarkan Jumlah Anggota"
+              >
+                <div class="inline-flex items-center gap-1.5">
+                  <span>Anggota</span>
+                  {#if guestSortKey === "guestsCount"}
+                    {#if guestSortDirection === "asc"}
+                      <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                    {:else}
+                      <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                    {/if}
+                  {:else}
+                    <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                  {/if}
+                </div>
+              </th>
+
+              <!-- Kontak WhatsApp -->
+              <th
+                onclick={() => toggleGuestSort("phone")}
+                class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                title="Urutkan berdasarkan Kontak WhatsApp"
+              >
+                <div class="inline-flex items-center gap-1.5">
+                  <span>Kontak WhatsApp</span>
+                  {#if guestSortKey === "phone"}
+                    {#if guestSortDirection === "asc"}
+                      <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                    {:else}
+                      <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                    {/if}
+                  {:else}
+                    <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                  {/if}
+                </div>
+              </th>
+
+              <!-- Format Undangan -->
+              <th
+                onclick={() => toggleGuestSort("invitationType")}
+                class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                title="Urutkan berdasarkan Format Undangan"
+              >
+                <div class="inline-flex items-center gap-1.5">
+                  <span>Format Undangan</span>
+                  {#if guestSortKey === "invitationType"}
+                    {#if guestSortDirection === "asc"}
+                      <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                    {:else}
+                      <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                    {/if}
+                  {:else}
+                    <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                  {/if}
+                </div>
+              </th>
+
+              <!-- Status Pengiriman WA -->
+              <th
+                onclick={() => toggleGuestSort("deliveryStatus")}
+                class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                title="Urutkan berdasarkan Status Pengiriman WA"
+              >
+                <div class="inline-flex items-center gap-1.5">
+                  <span>Status WA</span>
+                  {#if guestSortKey === "deliveryStatus"}
+                    {#if guestSortDirection === "asc"}
+                      <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                    {:else}
+                      <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                    {/if}
+                  {:else}
+                    <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                  {/if}
+                </div>
+              </th>
+
+              <!-- Status RSVP -->
+              <th
+                onclick={() => toggleGuestSort("rsvpStatus")}
+                class="px-4 py-3 font-semibold cursor-pointer hover:bg-stone-100/80 transition-colors select-none"
+                title="Urutkan berdasarkan Status RSVP"
+              >
+                <div class="inline-flex items-center gap-1.5">
+                  <span>Status RSVP</span>
+                  {#if guestSortKey === "rsvpStatus"}
+                    {#if guestSortDirection === "asc"}
+                      <ArrowUp class="w-3 h-3 text-[#8f7440]" />
+                    {:else}
+                      <ArrowDown class="w-3 h-3 text-[#8f7440]" />
+                    {/if}
+                  {:else}
+                    <ArrowUpDown class="w-2.5 h-2.5 text-stone-400 opacity-60" />
+                  {/if}
+                </div>
+              </th>
+
+              <!-- Aksi -->
+              <th class="px-4 py-3 text-center font-semibold">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-stone-100">
-            {#each data.groups as group}
+            {#each filteredAndSortedGroups as group, idx}
               {@const isChecked = Boolean(selectedGroupIds[group.id])}
               {@const invType = group.invitation?.invitationType || "digital"}
               {@const isPhysicalDeliv = Boolean(group.invitation?.isPhysicalDelivered)}
-              <tr class="hover:bg-stone-50/50 transition-colors {isChecked ? 'bg-amber-50/30' : ''}">
+              <tr class="hover:bg-stone-50/60 transition-colors {isChecked ? 'bg-amber-50/30' : ''}">
+                <!-- Checkbox -->
                 <td class="w-10 px-3 py-3.5 text-center">
                   <input
                     type="checkbox"
                     checked={isChecked}
                     onchange={() => toggleSelectGroup(group.id)}
-                    class="rounded border-stone-300 text-stone-900 focus:ring-stone-900 cursor-pointer"
+                    class="rounded border-stone-300 text-[#8f7440] focus:ring-[#8f7440] cursor-pointer"
                   />
                 </td>
 
+                <!-- No -->
+                <td class="w-12 px-3 py-3.5 text-center text-stone-500 font-mono text-[11px]">
+                  {idx + 1}
+                </td>
+
+                <!-- Nama Tamu / Kelompok -->
                 <td class="px-4 py-3.5">
-                  <span class="font-semibold text-stone-900 block"
-                    >{group.groupName}</span
-                  >
-                  <span
-                    class="text-[10px] text-stone-400 capitalize inline-block"
-                  >
-                    {group.relationshipCategory.replace("_", " ")}
+                  <span class="font-semibold text-stone-900 block">{group.groupName}</span>
+                  <span class="text-[10px] text-stone-400 capitalize inline-block">
+                    {categoryLabels[group.relationshipCategory] || group.relationshipCategory.replace("_", " ")}
                   </span>
                 </td>
 
+                <!-- Anggota -->
                 <td class="px-4 py-3.5 text-stone-600">
                   <div class="space-y-0.5">
                     {#each group.guests as guest}
@@ -1093,10 +1484,12 @@
                   </div>
                 </td>
 
+                <!-- Kontak WhatsApp -->
                 <td class="px-4 py-3.5 text-stone-600 font-mono">
                   {group.contactPhone || "-"}
                 </td>
 
+                <!-- Format Undangan -->
                 <td class="px-4 py-3.5">
                   <div class="space-y-1">
                     {#if invType === "digital"}
@@ -1134,6 +1527,7 @@
                   </div>
                 </td>
 
+                <!-- Status Pengiriman WA -->
                 <td class="px-4 py-3.5">
                   {#if group.invitation?.deliveryStatus === "sent"}
                     <span
@@ -1156,92 +1550,114 @@
                   {/if}
                 </td>
 
+                <!-- Status RSVP & Quick Override -->
                 <td class="px-4 py-3.5">
-                  {#if group.invitation?.rsvp?.status === "attending"}
-                    <span
-                      class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
-                    >
-                      Hadir ({group.invitation.rsvp.attendeesCount} org)
-                    </span>
-                  {:else if group.invitation?.rsvp?.status === "not_attending"}
-                    <span
-                      class="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200"
-                    >
-                      Tidak Hadir
-                    </span>
-                  {:else}
-                    <span
-                      class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
-                    >
-                      Belum Konfirmasi
-                    </span>
-                  {/if}
+                  <div class="space-y-1.5">
+                    <div>
+                      {#if group.invitation?.rsvp?.status === "attending"}
+                        <span
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                        >
+                          <CheckCircle2 class="w-3 h-3 text-emerald-600" />
+                          Hadir ({group.invitation.rsvp.attendeesCount} org)
+                        </span>
+                      {:else if group.invitation?.rsvp?.status === "not_attending"}
+                        <span
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200"
+                        >
+                          <X class="w-3 h-3 text-rose-600" />
+                          Tidak Hadir
+                        </span>
+                      {:else}
+                        <span
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+                        >
+                          <Clock class="w-3 h-3 text-amber-600" />
+                          Belum Konfirmasi
+                        </span>
+                      {/if}
+                    </div>
+
+                    <!-- Quick Override RSVP Buttons -->
+                    {#if group.invitation}
+                      <div class="inline-flex items-center bg-stone-100 rounded-md p-0.5 border border-stone-200 gap-0.5">
+                        <button
+                          type="button"
+                          onclick={() => quickOverrideRsvp(group.invitation.id, "attending")}
+                          title="Tandai Hadir"
+                          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium transition-colors cursor-pointer {group.invitation?.rsvp?.status === 'attending'
+                            ? 'bg-emerald-600 text-white shadow-2xs font-bold'
+                            : 'text-stone-600 hover:bg-emerald-50 hover:text-emerald-700'}"
+                        >
+                          <Check class="w-2.5 h-2.5" />
+                          <span>Hadir</span>
+                        </button>
+                        <button
+                          type="button"
+                          onclick={() => quickOverrideRsvp(group.invitation.id, "not_attending")}
+                          title="Tandai Tidak Hadir"
+                          class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium transition-colors cursor-pointer {group.invitation?.rsvp?.status === 'not_attending'
+                            ? 'bg-rose-600 text-white shadow-2xs font-bold'
+                            : 'text-stone-600 hover:bg-rose-50 hover:text-rose-700'}"
+                        >
+                          <X class="w-2.5 h-2.5" />
+                          <span>Batal</span>
+                        </button>
+                      </div>
+                    {/if}
+                  </div>
                 </td>
 
-                <td class="px-4 py-3.5 text-right space-x-1.5 whitespace-nowrap">
-                  <!-- Edit Tamu -->
-                  <button
-                    onclick={() => openEditModal(group)}
-                    title="Ubah / Edit Data Tamu"
-                    class="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-md transition-colors inline-block cursor-pointer"
-                  >
-                    <Pencil class="w-3.5 h-3.5" />
-                  </button>
-
-                  <!-- Kirim WA Individual -->
-                  <button
-                    onclick={() => sendSingleWa(group)}
-                    disabled={isSendingWa}
-                    title="Kirim Undangan WhatsApp ke Tamu Ini"
-                    class="p-1.5 bg-stone-100 hover:bg-emerald-100 hover:text-emerald-800 text-stone-700 rounded-md transition-colors inline-block cursor-pointer disabled:opacity-50"
-                  >
-                    <Send class="w-3.5 h-3.5 text-emerald-700" />
-                  </button>
-
-                  <a
-                    href={`/gifts?groupId=${group.id}&name=${encodeURIComponent(group.groupName)}`}
-                    title="Catat Tanda Kasih / Amplop Tamu"
-                    class="p-1.5 bg-stone-100 hover:bg-amber-100 hover:text-amber-800 text-stone-700 rounded-md transition-colors inline-block"
-                  >
-                    <Gift class="w-3.5 h-3.5" />
-                  </a>
-
-                  <button
-                    onclick={() => openQrModal(group)}
-                    title="Lihat QR Code Tamu"
-                    class="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-md cursor-pointer transition-colors inline-block"
-                  >
-                    <QrCode class="w-3.5 h-3.5" />
-                  </button>
-
-                  {#if group.invitation}
+                <!-- Aksi: Kolom Bersih, Tertata Rapi dengan Tooltips -->
+                <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1 bg-stone-50/90 p-1 rounded-lg border border-stone-200 shadow-2xs">
+                    <!-- Kirim WA Individual -->
                     <button
-                      onclick={() =>
-                        quickOverrideRsvp(group.invitation.id, "attending")}
-                      title="Set Hadir Manual"
-                      class="px-2 py-1 bg-stone-100 hover:bg-emerald-50 hover:text-emerald-700 text-stone-700 rounded-md font-medium text-[10px] cursor-pointer transition-colors"
+                      onclick={() => sendSingleWa(group)}
+                      disabled={isSendingWa}
+                      title="Kirim Undangan WhatsApp ke Tamu Ini"
+                      class="p-1.5 bg-white hover:bg-emerald-50 text-emerald-700 hover:text-emerald-800 rounded-md border border-stone-200 hover:border-emerald-200 transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      Set Hadir
+                      <Send class="w-3.5 h-3.5" />
                     </button>
-                    <button
-                      onclick={() =>
-                        quickOverrideRsvp(group.invitation.id, "not_attending")}
-                      title="Set Tidak Hadir"
-                      class="px-2 py-1 bg-stone-100 hover:bg-rose-50 hover:text-rose-700 text-stone-700 rounded-md font-medium text-[10px] cursor-pointer transition-colors"
-                    >
-                      Set Batal
-                    </button>
-                  {/if}
 
-                  <!-- Hapus Tamu -->
-                  <button
-                    onclick={() => handleDeleteGroup(group)}
-                    disabled={isDeleting}
-                    title="Hapus Data Tamu"
-                    class="p-1.5 bg-stone-100 hover:bg-rose-100 hover:text-rose-700 text-stone-700 rounded-md transition-colors inline-block cursor-pointer disabled:opacity-50"
-                  >
-                    <Trash2 class="w-3.5 h-3.5 text-rose-600" />
-                  </button>
+                    <!-- QR Code Tamu -->
+                    <button
+                      onclick={() => openQrModal(group)}
+                      title="Lihat QR Code Tamu"
+                      class="p-1.5 bg-white hover:bg-stone-100 text-stone-700 rounded-md border border-stone-200 hover:border-stone-300 transition-colors cursor-pointer"
+                    >
+                      <QrCode class="w-3.5 h-3.5" />
+                    </button>
+
+                    <!-- Catat Tanda Kasih / Amplop -->
+                    <a
+                      href={`/gifts?groupId=${group.id}&name=${encodeURIComponent(group.groupName)}`}
+                      title="Catat Tanda Kasih / Amplop Tamu"
+                      class="p-1.5 bg-white hover:bg-amber-50 text-amber-700 hover:text-amber-800 rounded-md border border-stone-200 hover:border-amber-200 transition-colors inline-block"
+                    >
+                      <Gift class="w-3.5 h-3.5" />
+                    </a>
+
+                    <!-- Edit Tamu -->
+                    <button
+                      onclick={() => openEditModal(group)}
+                      title="Ubah / Edit Data Tamu"
+                      class="p-1.5 bg-white hover:bg-stone-100 text-stone-700 hover:text-stone-900 rounded-md border border-stone-200 hover:border-stone-300 transition-colors cursor-pointer"
+                    >
+                      <Pencil class="w-3.5 h-3.5" />
+                    </button>
+
+                    <!-- Hapus Tamu -->
+                    <button
+                      onclick={() => handleDeleteGroup(group)}
+                      disabled={isDeleting}
+                      title="Hapus Data Tamu"
+                      class="p-1.5 bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 rounded-md border border-stone-200 hover:border-rose-200 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 class="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             {/each}
