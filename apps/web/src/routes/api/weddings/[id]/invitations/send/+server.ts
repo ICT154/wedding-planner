@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
-import { invitations, guestGroups, guests, weddings } from '$lib/server/db/schema';
+import { invitations, guestGroups, guests, weddings, weddingInvitations } from '$lib/server/db/schema';
 import { eq, and, inArray } from 'drizzle-orm';
 import { ok, notFound, forbidden, validationError } from '$lib/server/utils/response';
 import { requireMember } from '$lib/server/utils/guards';
@@ -54,6 +54,12 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 
 	const allGroups = await db.select().from(guestGroups).where(eq(guestGroups.weddingId, params.id));
 	const allGuests = await db.select().from(guests).where(eq(guests.weddingId, params.id));
+	const [onlineInv] = await db
+		.select({ slug: weddingInvitations.slug, isPublished: weddingInvitations.isPublished })
+		.from(weddingInvitations)
+		.where(eq(weddingInvitations.weddingId, params.id))
+		.limit(1);
+	const onlineSlug = onlineInv?.isPublished ? onlineInv.slug : null;
 
 	let sentCount = 0;
 	let failedCount = 0;
@@ -86,6 +92,7 @@ export const POST: RequestHandler = async ({ params, request, locals }) => {
 			weddingDate: new Date(wedding.weddingDate),
 			venueCity: wedding.venueCity,
 			invitationCode: inv.invitationCode ?? '',
+			onlineSlug,
 		});
 
 		const res = await WhatsAppClient.sendMessage({

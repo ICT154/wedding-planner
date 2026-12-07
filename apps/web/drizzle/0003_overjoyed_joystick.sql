@@ -1,0 +1,52 @@
+CREATE TABLE `invitation_wishes` (
+	`id` varchar(26) NOT NULL,
+	`wedding_id` varchar(26) NOT NULL,
+	`invitation_id` varchar(26),
+	`sender_name` varchar(150) NOT NULL,
+	`attendance` enum('attending','not_attending','maybe') NOT NULL DEFAULT 'attending',
+	`attendees_count` tinyint NOT NULL DEFAULT 1,
+	`message` text NOT NULL,
+	`is_hidden` boolean NOT NULL DEFAULT false,
+	`created_at` timestamp DEFAULT (now()),
+	CONSTRAINT `invitation_wishes_id` PRIMARY KEY(`id`)
+);
+--> statement-breakpoint
+CREATE TABLE `wedding_invitations` (
+	`id` varchar(26) NOT NULL,
+	`wedding_id` varchar(26) NOT NULL,
+	`slug` varchar(120) NOT NULL,
+	`is_published` boolean NOT NULL DEFAULT false,
+	`theme` enum('botanical_ivory','royal_emerald','javanese_heritage') NOT NULL DEFAULT 'botanical_ivory',
+	`cover_photo_url` varchar(500),
+	`hero_photo_url` varchar(500),
+	`music_url` varchar(500),
+	`music_title` varchar(150),
+	`opening_greeting` varchar(200),
+	`quote_text` text,
+	`quote_source` varchar(150),
+	`groom_full_name` varchar(150),
+	`groom_parents` varchar(255),
+	`groom_photo_url` varchar(500),
+	`groom_instagram` varchar(100),
+	`bride_full_name` varchar(150),
+	`bride_parents` varchar(255),
+	`bride_photo_url` varchar(500),
+	`bride_instagram` varchar(100),
+	`events` json,
+	`love_story` json,
+	`gallery` json,
+	`show_gift_section` boolean NOT NULL DEFAULT true,
+	`gift_accounts` json,
+	`gift_address` text,
+	`gift_recipient` varchar(150),
+	`dress_code` varchar(200),
+	`closing_note` text,
+	`view_count` int NOT NULL DEFAULT 0,
+	`created_at` timestamp DEFAULT (now()),
+	`updated_at` timestamp DEFAULT (now()),
+	CONSTRAINT `wedding_invitations_id` PRIMARY KEY(`id`),
+	CONSTRAINT `wedding_invitations_wedding_id_unique` UNIQUE(`wedding_id`),
+	CONSTRAINT `wedding_invitations_slug_unique` UNIQUE(`slug`)
+);
+--> statement-breakpoint
+CREATE INDEX `wishes_wedding_created_idx` ON `invitation_wishes` (`wedding_id`,`created_at`);

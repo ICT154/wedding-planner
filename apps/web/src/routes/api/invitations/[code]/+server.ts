@@ -1,10 +1,19 @@
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
-import { invitations, guestGroups, guests, rsvps, weddings, qrTokens } from '$lib/server/db/schema';
-import { eq } from 'drizzle-orm';
+import {
+	invitations,
+	guestGroups,
+	guests,
+	rsvps,
+	weddings,
+	qrTokens,
+	invitationWishes,
+} from '$lib/server/db/schema';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { ok, notFound } from '$lib/server/utils/response';
+import { ensureWeddingInvitation } from '$lib/server/invitation/defaults';
 
-// GET /api/invitations/:code — Public endpoint for RSVP page
+// GET /api/invitations/:code — Public endpoint for personal RSVP & full invitation page
 export const GET: RequestHandler = async ({ params }) => {
 	const code = params.code.trim();
 
@@ -58,12 +67,54 @@ export const GET: RequestHandler = async ({ params }) => {
 		.where(eq(qrTokens.invitationId, invitation.id))
 		.limit(1);
 
+	const ensuredOnline = await ensureWeddingInvitation(invitation.weddingId);
+
+	const wishes = await db
+		.select({
+			id: invitationWishes.id,
+			weddingId: invitationWishes.weddingId,
+			senderName: invitationWishes.senderName,
+			attendance: invitationWishes.attendance,
+			attendeesCount: invitationWishes.attendeesCount,
+			message: invitationWishes.message,
+			createdAt: invitationWishes.createdAt,
+		})
+		.from(invitationWishes)
+		.where(
+			and(
+				eq(invitationWishes.weddingId, invitation.weddingId),
+				eq(invitationWishes.isHidden, false)
+			)
+		)
+		.orderBy(desc(invitationWishes.createdAt))
+		.limit(20);
+
+	const [{ totalWishes }] = await db
+		.select({ totalWishes: sql<number>`count(*)` })
+		.from(invitationWishes)
+		.where(
+			and(
+				eq(invitationWishes.weddingId, invitation.weddingId),
+				eq(invitationWishes.isHidden, false)
+			)
+		);
+
 	return ok({
 		invitation: {
 			code: invitation.invitationCode,
 			deliveryStatus: invitation.deliveryStatus,
 		},
-		wedding,
+		wedding: wedding
+			? {
+					...wedding,
+					weddingDate: wedding.weddingDate
+						? wedding.weddingDate.toISOString().split('T')[0]
+						: null,
+					rsvpDeadline: wedding.rsvpDeadline
+						? wedding.rsvpDeadline.toISOString().split('T')[0]
+						: null,
+				}
+			: null,
 		group: {
 			name: group?.groupName,
 			notes: group?.notes,
@@ -71,5 +122,11 @@ export const GET: RequestHandler = async ({ params }) => {
 		guests: groupGuests,
 		rsvp: rsvp ?? { status: 'pending', attendeesCount: 1 },
 		qrToken: token?.token ?? null,
+		onlineInvitation: ensuredOnline?.invitation ?? null,
+		wishes: wishes.map((w) => ({
+			...w,
+			createdAt: w.createdAt ? w.createdAt.toISOString() : new Date().toISOString(),
+		})),
+		totalWishes: Number(totalWishes ?? 0),
 	});
 };

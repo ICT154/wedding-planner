@@ -20,13 +20,19 @@
   import Menu from "lucide-svelte/icons/menu";
   import X from "lucide-svelte/icons/x";
   import ChevronDown from "lucide-svelte/icons/chevron-down";
+  import MailOpen from "lucide-svelte/icons/mail-open";
 
   let { data, children } = $props();
+
+  const isStandaloneInvitation = $derived(
+    $page.url.pathname.startsWith("/undangan") ||
+      $page.url.pathname.startsWith("/rsvp"),
+  );
 
   const isPublicPage = $derived(
     $page.url.pathname.startsWith("/login") ||
       $page.url.pathname.startsWith("/register") ||
-      $page.url.pathname.startsWith("/rsvp"),
+      isStandaloneInvitation,
   );
 
   type NavGroup = {
@@ -100,6 +106,12 @@
       id: "tamu",
       label: "Tamu & Hari H",
       items: [
+        {
+          name: "Undangan Online",
+          description: "Desain halaman undangan, tema, galeri, dan link berbagi",
+          href: "/invitation",
+          icon: MailOpen,
+        },
         {
           name: "Tamu & Undangan",
           description: "Daftar tamu, link RSVP, dan kirim WhatsApp",
@@ -179,6 +191,9 @@
   }}
 />
 
+{#if isStandaloneInvitation}
+  {@render children()}
+{:else}
 <div class="min-h-dvh flex flex-col bg-[#faf6ed] text-stone-900">
   {#if !isPublicPage && data.user}
     <header class="bg-[#fefefe] border-b border-stone-200 sticky top-0 z-40">
@@ -521,3 +536,4 @@
     </div>
   {/if}
 </div>
+{/if}

@@ -128,10 +128,13 @@ export class WhatsAppClient {
 		weddingDate: Date;
 		venueCity?: string | null;
 		invitationCode: string;
+		onlineSlug?: string | null;
 	}): string {
 		const couple = [params.groomName, params.brideName].filter(Boolean).join(' & ') || 'Kami';
 		const dateStr = formatDateId(params.weddingDate);
-		const rsvpUrl = `${APP_URL}/rsvp/${params.invitationCode}`;
+		const rsvpUrl = params.onlineSlug
+			? `${APP_URL}/undangan/${params.onlineSlug}?code=${encodeURIComponent(params.invitationCode)}`
+			: `${APP_URL}/rsvp/${params.invitationCode}`;
 
 		return (
 			`Kepada Yth. *${params.guestName}*,\n\n` +
@@ -139,7 +142,7 @@ export class WhatsAppClient {
 			`*${couple}*\n` +
 			`Tanggal: *${dateStr}*\n` +
 			(params.venueCity ? `Lokasi: *${params.venueCity}*\n\n` : '\n') +
-			`Konfirmasi kehadiran Anda melalui tautan resmi:\n` +
+			`Buka undangan dan konfirmasi kehadiran Anda melalui tautan resmi:\n` +
 			`${rsvpUrl}\n\n` +
 			`Atau balas langsung pesan ini:\n` +
 			`Ketik *1* untuk Konfirmasi Hadir\n` +
@@ -157,15 +160,18 @@ export class WhatsAppClient {
 		groomName?: string | null;
 		weddingDate: Date;
 		invitationCode: string;
+		onlineSlug?: string | null;
 	}): string {
 		const couple = [params.groomName, params.brideName].filter(Boolean).join(' & ') || 'Kami';
 		const dateStr = formatDateId(params.weddingDate);
-		const rsvpUrl = `${APP_URL}/rsvp/${params.invitationCode}`;
+		const rsvpUrl = params.onlineSlug
+			? `${APP_URL}/undangan/${params.onlineSlug}?code=${encodeURIComponent(params.invitationCode)}`
+			: `${APP_URL}/rsvp/${params.invitationCode}`;
 
 		return (
 			`Yth. *${params.guestName}*,\n\n` +
 			`Pengingat konfirmasi kehadiran untuk pernikahan *${couple}* yang akan diselenggarakan pada *${dateStr}*.\n\n` +
-			`Mohon berkenan mengisi konfirmasi kehadiran melalui tautan berikut:\n` +
+			`Mohon berkenan membuka undangan dan mengisi konfirmasi kehadiran melalui tautan berikut:\n` +
 			`${rsvpUrl}\n\n` +
 			`Atau balas pesan ini: Ketik *1* (Hadir) atau *2* (Tidak Hadir). Terima kasih.`
 		);

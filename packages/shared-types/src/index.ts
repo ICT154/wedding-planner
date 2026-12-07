@@ -289,3 +289,90 @@ export interface OfflineCheckIn {
   deviceInfo?: string;
   synced: boolean;
 }
+
+// ============================================================
+// ONLINE WEDDING INVITATION TYPES
+// ============================================================
+
+export type InvitationTheme =
+  | "botanical_ivory"
+  | "royal_emerald"
+  | "javanese_heritage";
+
+export interface InvitationEvent {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  endTime?: string; // HH:mm atau "Selesai"
+  timezone: "WIB" | "WITA" | "WIT";
+  venueName: string;
+  address: string;
+  mapsUrl?: string;
+  note?: string;
+}
+
+export interface LoveStoryItem {
+  id: string;
+  year: string;
+  title: string;
+  description: string;
+}
+
+export interface GalleryPhotoItem {
+  id: string;
+  url: string;
+  caption?: string;
+}
+
+export interface GiftAccountItem {
+  id: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+}
+
+export interface OnlineInvitationData {
+  id: string;
+  weddingId: string;
+  slug: string;
+  isPublished: boolean;
+  theme: InvitationTheme;
+  coverPhotoUrl: string | null;
+  heroPhotoUrl: string | null;
+  musicUrl: string | null;
+  musicTitle: string | null;
+  openingGreeting: string | null;
+  quoteText: string | null;
+  quoteSource: string | null;
+  groomFullName: string | null;
+  groomParents: string | null;
+  groomPhotoUrl: string | null;
+  groomInstagram: string | null;
+  brideFullName: string | null;
+  brideParents: string | null;
+  bridePhotoUrl: string | null;
+  brideInstagram: string | null;
+  events: InvitationEvent[];
+  loveStory: LoveStoryItem[];
+  gallery: GalleryPhotoItem[];
+  showGiftSection: boolean;
+  giftAccounts: GiftAccountItem[];
+  giftAddress: string | null;
+  giftRecipient: string | null;
+  dressCode: string | null;
+  closingNote: string | null;
+  viewCount: number;
+}
+
+export interface InvitationWishItem {
+  id: string;
+  weddingId: string;
+  invitationId?: string | null;
+  senderName: string;
+  attendance: "attending" | "not_attending" | "maybe";
+  attendeesCount: number;
+  message: string;
+  isHidden?: boolean;
+  createdAt: string;
+}

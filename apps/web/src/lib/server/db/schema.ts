@@ -446,3 +446,71 @@ export const masterServices = mysqlTable('master_services', {
 export type MasterService = typeof masterServices.$inferSelect;
 export type InsertMasterService = typeof masterServices.$inferInsert;
 
+// 26. weddingInvitations (Konfigurasi Undangan Pernikahan Online Publik)
+export const weddingInvitations = mysqlTable('wedding_invitations', {
+	id: varchar('id', { length: 26 }).primaryKey(),
+	weddingId: varchar('wedding_id', { length: 26 }).notNull().unique(),
+	slug: varchar('slug', { length: 120 }).notNull().unique(),
+	isPublished: boolean('is_published').notNull().default(false),
+	theme: mysqlEnum('theme', ['botanical_ivory', 'royal_emerald', 'javanese_heritage'])
+		.notNull()
+		.default('botanical_ivory'),
+	coverPhotoUrl: varchar('cover_photo_url', { length: 500 }),
+	heroPhotoUrl: varchar('hero_photo_url', { length: 500 }),
+	musicUrl: varchar('music_url', { length: 500 }),
+	musicTitle: varchar('music_title', { length: 150 }),
+	openingGreeting: varchar('opening_greeting', { length: 200 }),
+	quoteText: text('quote_text'),
+	quoteSource: varchar('quote_source', { length: 150 }),
+	groomFullName: varchar('groom_full_name', { length: 150 }),
+	groomParents: varchar('groom_parents', { length: 255 }),
+	groomPhotoUrl: varchar('groom_photo_url', { length: 500 }),
+	groomInstagram: varchar('groom_instagram', { length: 100 }),
+	brideFullName: varchar('bride_full_name', { length: 150 }),
+	brideParents: varchar('bride_parents', { length: 255 }),
+	bridePhotoUrl: varchar('bride_photo_url', { length: 500 }),
+	brideInstagram: varchar('bride_instagram', { length: 100 }),
+	events: json('events'),
+	loveStory: json('love_story'),
+	gallery: json('gallery'),
+	showGiftSection: boolean('show_gift_section').notNull().default(true),
+	giftAccounts: json('gift_accounts'),
+	giftAddress: text('gift_address'),
+	giftRecipient: varchar('gift_recipient', { length: 150 }),
+	dressCode: varchar('dress_code', { length: 200 }),
+	closingNote: text('closing_note'),
+	viewCount: int('view_count').notNull().default(0),
+	createdAt: timestamp('created_at', { mode: 'date' }).defaultNow(),
+	updatedAt: timestamp('updated_at', { mode: 'date' }).defaultNow(),
+});
+
+export type WeddingInvitation = typeof weddingInvitations.$inferSelect;
+export type InsertWeddingInvitation = typeof weddingInvitations.$inferInsert;
+
+// 27. invitationWishes (Buku Tamu Ucapan & Doa Undangan Online)
+export const invitationWishes = mysqlTable(
+	'invitation_wishes',
+	{
+		id: varchar('id', { length: 26 }).primaryKey(),
+		weddingId: varchar('wedding_id', { length: 26 }).notNull(),
+		invitationId: varchar('invitation_id', { length: 26 }),
+		senderName: varchar('sender_name', { length: 150 }).notNull(),
+		attendance: mysqlEnum('attendance', ['attending', 'not_attending', 'maybe'])
+			.notNull()
+			.default('attending'),
+		attendeesCount: tinyint('attendees_count').notNull().default(1),
+		message: text('message').notNull(),
+		isHidden: boolean('is_hidden').notNull().default(false),
+		createdAt: timestamp('created_at', { mode: 'date' }).defaultNow(),
+	},
+	(table) => ({
+		wishesWeddingCreatedIdx: index('wishes_wedding_created_idx').on(
+			table.weddingId,
+			table.createdAt
+		),
+	})
+);
+
+export type InvitationWish = typeof invitationWishes.$inferSelect;
+export type InsertInvitationWish = typeof invitationWishes.$inferInsert;
+

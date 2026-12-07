@@ -16,6 +16,7 @@
   import LogOut from "lucide-svelte/icons/log-out";
   import Search from "lucide-svelte/icons/search";
   import X from "lucide-svelte/icons/x";
+  import MailOpen from "lucide-svelte/icons/mail-open";
 
   let { data } = $props();
 
@@ -538,7 +539,11 @@
   async function copyRsvpLink(group: any) {
     const code = group.invitation?.invitationCode;
     if (!code) return;
-    const url = `${window.location.origin}/rsvp/${code}`;
+    const online = data.onlineInvitation;
+    const url =
+      online?.isPublished && online.slug
+        ? `${window.location.origin}/undangan/${online.slug}?code=${encodeURIComponent(code)}`
+        : `${window.location.origin}/rsvp/${code}`;
     await navigator.clipboard.writeText(url);
     feedbackTone = "success";
     sendFeedback = `Tautan undangan untuk "${group.groupName}" sudah disalin. Anda bisa menempelnya di WhatsApp manual.`;
@@ -672,6 +677,14 @@
     description="Catat nama tamu undangan, kirim undangan WhatsApp atau salin link undangan, dan pantau siapa yang sudah konfirmasi hadir."
   >
     {#snippet actions()}
+      <a
+        href="/invitation"
+        class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-amber-50 border border-amber-300 text-stone-900 text-sm font-semibold rounded-xl hover:bg-amber-100"
+      >
+        <MailOpen class="w-4 h-4 text-[#735d33]" aria-hidden="true" />
+        <span>Undangan Online</span>
+      </a>
+
       <button
         type="button"
         onclick={sendRsvpReminder}
