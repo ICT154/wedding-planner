@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { slide } from "svelte/transition";
   import { formatRupiah, formatDateId } from "@wedding/shared-utils";
+  import { easeEmilOut, prefersReducedMotion } from "$lib/utils/motion";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import StateView from "$lib/components/ui/StateView.svelte";
   import HelpHint from "$lib/components/ui/HelpHint.svelte";
@@ -147,7 +149,7 @@
 
           <a
             href="/settings"
-            class="min-h-[44px] inline-flex flex-col items-center justify-center gap-1 bg-stone-800 hover:bg-stone-700 text-stone-100 rounded-xl px-4 py-3 border border-stone-700 transition-colors text-center"
+            class="wp-tactile min-h-[44px] inline-flex flex-col items-center justify-center gap-1 bg-stone-800 hover:bg-stone-700 text-stone-100 rounded-xl px-4 py-3 border border-stone-700 transition-colors text-center"
           >
             <Settings class="w-5 h-5 text-[#bca061]" aria-hidden="true" />
             <span class="text-xs font-semibold">Ubah Tanggal</span>
@@ -185,7 +187,7 @@
               {#if !step.done}
                 <a
                   href={step.href}
-                  class="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold inline-flex items-center shrink-0 transition-colors"
+                  class="wp-tactile min-h-[38px] px-3.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold inline-flex items-center shrink-0 transition-colors"
                 >
                   {step.action}
                 </a>
@@ -234,7 +236,7 @@
             </div>
             <div class="w-full bg-stone-100 rounded-full h-2 overflow-hidden">
               <div
-                class="h-2 rounded-full {kpi.budget.percentageUsed > 100 ? 'bg-rose-700' : 'bg-stone-900'}"
+                class="h-2 rounded-full transition-[width] duration-300 ease-out {kpi.budget.percentageUsed > 100 ? 'bg-rose-700' : 'bg-stone-900'}"
                 style="width: {Math.min(100, kpi.budget.percentageUsed)}%"
               ></div>
             </div>
@@ -250,7 +252,7 @@
 
         <a
           href="/budget"
-          class="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-sm font-semibold text-stone-900 inline-flex items-center justify-center transition-colors"
+          class="wp-tactile min-h-[44px] w-full rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-sm font-semibold text-stone-900 inline-flex items-center justify-center transition-colors"
         >
           Kelola Anggaran Biaya
         </a>
@@ -344,7 +346,7 @@
             </div>
             <div class="w-full bg-stone-100 rounded-full h-2 overflow-hidden">
               <div
-                class="bg-emerald-700 h-2 rounded-full"
+                class="bg-emerald-700 h-2 rounded-full transition-[width] duration-300 ease-out"
                 style="width: {kpi.guests.rsvpResponseRate}%"
               ></div>
             </div>
@@ -358,7 +360,7 @@
 
         <a
           href="/guests"
-          class="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-sm font-semibold text-stone-900 inline-flex items-center justify-center transition-colors"
+          class="wp-tactile min-h-[44px] w-full rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-sm font-semibold text-stone-900 inline-flex items-center justify-center transition-colors"
         >
           Kelola Tamu & Undangan
         </a>
@@ -487,7 +489,10 @@
       </button>
 
       {#if showFinancialDetails}
-        <div class="p-5 border-t border-stone-200 space-y-6">
+        <div
+          transition:slide={{ duration: prefersReducedMotion() ? 0 : 220, easing: easeEmilOut }}
+          class="p-5 border-t border-stone-200 space-y-6"
+        >
           <div class="flex flex-wrap items-center justify-between gap-3">
             <HelpHint
               label="Bagaimana cara membaca rincian dana ini?"

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatRupiah } from "@wedding/shared-utils";
+  import { softReveal } from "$lib/utils/motion";
 
   interface ChartPoint {
     idx: number;
@@ -167,7 +168,7 @@
               fill={pt.actualVal !== null ? "#047857" : "#735d33"}
               stroke="#fefefe"
               stroke-width="2"
-              class="cursor-pointer"
+              class="cursor-pointer transition-[r,fill,opacity] duration-150 ease-out"
               role="button"
               tabindex="0"
               aria-label="Detail bulan {pt.monthLabel}"
@@ -185,7 +186,11 @@
     </div>
 
     {#if selectedPoint}
-      <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div
+        in:softReveal={{ direction: "in", y: 6, duration: 180 }}
+        out:softReveal={{ direction: "out", y: 4, duration: 140 }}
+        class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 flex flex-wrap items-center justify-between gap-3 text-xs"
+      >
         <div class="font-bold text-stone-900">Bulan {selectedPoint.monthLabel}</div>
         <div class="flex flex-wrap items-center gap-4">
           <span class="text-stone-700">

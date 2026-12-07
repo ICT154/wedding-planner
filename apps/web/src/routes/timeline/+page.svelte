@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { invalidateAll } from "$app/navigation";
+  import { softReveal } from "$lib/utils/motion";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import ModalSheet from "$lib/components/ui/ModalSheet.svelte";
   import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
@@ -562,7 +563,7 @@
 
   <!-- VIEW 1: DAFTAR AGENDA -->
   {#if activeView === "agenda"}
-    <section class="bg-[#fefefe] rounded-2xl border border-stone-200 overflow-hidden">
+    <section in:softReveal={{ direction: "in", y: 6, duration: 180 }} class="bg-[#fefefe] rounded-2xl border border-stone-200 overflow-hidden">
       {#if agendaTasks.length === 0}
         <StateView
           variant="empty"
@@ -658,7 +659,7 @@
 
   <!-- VIEW 2: KALENDER BULANAN -->
   {:else if activeView === "calendar"}
-    <section class="bg-[#fefefe] rounded-2xl border border-stone-200 overflow-hidden">
+    <section in:softReveal={{ direction: "in", y: 6, duration: 180 }} class="bg-[#fefefe] rounded-2xl border border-stone-200 overflow-hidden">
       <div class="p-4 border-b border-stone-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-stone-50">
         <div class="flex items-center gap-2">
           <button
@@ -743,38 +744,42 @@
 
         <!-- Daftar Jadwal Tanggal Terpilih di Mobile -->
         <div class="p-4 border-t border-stone-200 bg-stone-50 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-stone-900">
-              Jadwal Tanggal {selectedCalendarDateStr}
-            </h3>
-            <button
-              type="button"
-              onclick={() => openAddModal(selectedCalendarDateStr)}
-              class="min-h-[40px] inline-flex items-center gap-1 px-3 py-1.5 bg-stone-900 text-white rounded-xl text-xs font-semibold"
-            >
-              <Plus class="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Tambah</span>
-            </button>
-          </div>
-
-          {#if selectedDayTasks.length === 0}
-            <p class="text-xs text-stone-600">Tidak ada jadwal di tanggal ini.</p>
-          {:else}
-            <div class="space-y-2">
-              {#each selectedDayTasks as t}
+          {#key selectedCalendarDateStr}
+            <div in:softReveal={{ direction: "in", y: 4, duration: 160 }} class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-stone-900">
+                  Jadwal Tanggal {selectedCalendarDateStr}
+                </h3>
                 <button
                   type="button"
-                  onclick={() => openDetailModal(t)}
-                  class="w-full text-left p-3 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2"
+                  onclick={() => openAddModal(selectedCalendarDateStr)}
+                  class="min-h-[40px] inline-flex items-center gap-1 px-3 py-1.5 bg-stone-900 text-white rounded-xl text-xs font-semibold"
                 >
-                  <span class="text-sm font-semibold text-stone-900 {t.status === 'done' ? 'line-through text-stone-500' : ''}">
-                    {t.title}
-                  </span>
-                  <span class="text-xs text-stone-600 shrink-0">{statusLabels[t.status] || t.status}</span>
+                  <Plus class="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Tambah</span>
                 </button>
-              {/each}
+              </div>
+
+              {#if selectedDayTasks.length === 0}
+                <p class="text-xs text-stone-600">Tidak ada jadwal di tanggal ini.</p>
+              {:else}
+                <div class="space-y-2">
+                  {#each selectedDayTasks as t}
+                    <button
+                      type="button"
+                      onclick={() => openDetailModal(t)}
+                      class="w-full text-left p-3 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2"
+                    >
+                      <span class="text-sm font-semibold text-stone-900 {t.status === 'done' ? 'line-through text-stone-500' : ''}">
+                        {t.title}
+                      </span>
+                      <span class="text-xs text-stone-600 shrink-0">{statusLabels[t.status] || t.status}</span>
+                    </button>
+                  {/each}
+                </div>
+              {/if}
             </div>
-          {/if}
+          {/key}
         </div>
       </div>
 
@@ -831,6 +836,7 @@
 
   <!-- VIEW 3: PAPAN STATUS (KANBAN) -->
   {:else}
+    <div in:softReveal={{ direction: "in", y: 6, duration: 180 }} class="space-y-4">
     <!-- Mobile Status Tabs (< md) -->
     <div class="md:hidden space-y-4">
       <div class="grid grid-cols-2 gap-2">
@@ -999,6 +1005,7 @@
           </div>
         </div>
       {/each}
+    </div>
     </div>
   {/if}
 </div>

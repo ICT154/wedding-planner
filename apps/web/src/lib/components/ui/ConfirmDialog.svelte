@@ -1,5 +1,6 @@
 <script lang="ts">
   import AlertTriangle from "lucide-svelte/icons/alert-triangle";
+  import { backdropFade, panelTransition } from "$lib/utils/motion";
 
   interface Props {
     open: boolean;
@@ -37,6 +38,8 @@
 
 {#if open}
   <div
+    in:backdropFade={{ direction: "in" }}
+    out:backdropFade={{ direction: "out" }}
     class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#15211b]/60"
     role="presentation"
     onclick={(e) => {
@@ -44,6 +47,8 @@
     }}
   >
     <div
+      in:panelTransition={{ direction: "in", mobileDrawer: true }}
+      out:panelTransition={{ direction: "out", mobileDrawer: true }}
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"

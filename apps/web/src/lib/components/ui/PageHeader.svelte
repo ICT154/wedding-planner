@@ -20,7 +20,7 @@
     {#if backHref}
       <a
         href={backHref}
-        class="inline-flex items-center gap-1.5 text-sm font-medium text-[#735d33] hover:text-stone-900 min-h-[36px] -ml-1 px-1 rounded-md"
+        class="wp-tactile inline-flex items-center gap-1.5 text-sm font-medium text-[#735d33] hover:text-stone-900 min-h-[36px] -ml-1 px-1 rounded-md"
       >
         <ArrowLeft class="w-4 h-4" aria-hidden="true" />
         <span>{backLabel}</span>

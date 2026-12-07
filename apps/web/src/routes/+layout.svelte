@@ -2,6 +2,7 @@
   import "../app.css";
   import { page } from "$app/stores";
   import { afterNavigate } from "$app/navigation";
+  import { backdropFade, panelTransition, popoverTransition, softReveal } from "$lib/utils/motion";
   import LayoutDashboard from "lucide-svelte/icons/layout-dashboard";
   import Wallet from "lucide-svelte/icons/wallet";
   import TrendingUp from "lucide-svelte/icons/trending-up";
@@ -249,6 +250,8 @@
 
                 {#if isOpen}
                   <div
+                    in:popoverTransition={{ direction: "in", origin: "top left" }}
+                    out:popoverTransition={{ direction: "out", origin: "top left" }}
                     class="absolute left-0 mt-1.5 w-72 bg-[#fefefe] rounded-2xl border border-stone-200 shadow-lg p-2 z-50 space-y-1"
                   >
                     <div class="px-3 py-1 text-xs font-semibold text-stone-600">
@@ -354,7 +357,11 @@
       ? 'pb-28 md:pb-10'
       : ''}"
   >
-    {@render children()}
+    {#key $page.url.pathname}
+      <div in:softReveal={{ direction: "in", y: 6, duration: 200 }}>
+        {@render children()}
+      </div>
+    {/key}
   </main>
 
   <footer
@@ -377,7 +384,7 @@
           {@const Icon = item.icon}
           <a
             href={item.href}
-            class="min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors {active
+            class="wp-tactile min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl px-1 {active
               ? 'bg-stone-900 text-white font-semibold'
               : 'text-stone-700 hover:bg-stone-100'}"
           >
@@ -409,6 +416,8 @@
   <!-- Mobile & Tablet Full Navigation Sheet -->
   {#if mobileMenuOpen && !isPublicPage && data.user}
     <div
+      in:backdropFade={{ direction: "in" }}
+      out:backdropFade={{ direction: "out" }}
       class="fixed inset-0 z-50 bg-[#15211b]/60 flex items-end md:items-center justify-center p-0 md:p-4 lg:hidden"
       role="presentation"
       onclick={(e) => {
@@ -416,6 +425,8 @@
       }}
     >
       <div
+        in:panelTransition={{ direction: "in", mobileDrawer: true }}
+        out:panelTransition={{ direction: "out", mobileDrawer: true }}
         id="mobile-nav-drawer"
         role="dialog"
         aria-modal="true"

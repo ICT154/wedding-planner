@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { slide } from "svelte/transition";
   import { formatRupiah, formatDateId, calcPercentage } from "@wedding/shared-utils";
+  import { easeEmilOut, prefersReducedMotion } from "$lib/utils/motion";
   import Building2 from "lucide-svelte/icons/building-2";
   import ChevronDown from "lucide-svelte/icons/chevron-down";
   import CreditCard from "lucide-svelte/icons/credit-card";
@@ -176,7 +178,10 @@
 
   <!-- Riwayat Pembayaran di Mobile -->
   {#if isExpanded}
-    <div class="pt-3 border-t border-stone-200 space-y-2.5">
+    <div
+      transition:slide={{ duration: prefersReducedMotion() ? 0 : 200, easing: easeEmilOut }}
+      class="pt-3 border-t border-stone-200 space-y-2.5"
+    >
       <div class="flex items-center justify-between">
         <span class="text-xs font-bold text-stone-900">Riwayat Pembayaran ({paymentsCount})</span>
         <button

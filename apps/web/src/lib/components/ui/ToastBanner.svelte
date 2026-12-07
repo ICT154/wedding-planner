@@ -3,6 +3,7 @@
   import AlertCircle from "lucide-svelte/icons/alert-circle";
   import Info from "lucide-svelte/icons/info";
   import X from "lucide-svelte/icons/x";
+  import { softReveal } from "$lib/utils/motion";
 
   interface Props {
     message: string;
@@ -23,6 +24,8 @@
 
 {#if message}
   <div
+    in:softReveal={{ direction: "in", y: -8, duration: 200 }}
+    out:softReveal={{ direction: "out", y: -6, duration: 150 }}
     role={tone === "error" ? "alert" : "status"}
     aria-live="polite"
     class="rounded-xl border px-4 py-3 flex items-center justify-between gap-3 text-sm font-medium {toneClasses}"

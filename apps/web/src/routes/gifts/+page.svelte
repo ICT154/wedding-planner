@@ -592,7 +592,7 @@
         </div>
         <div class="w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
           <div
-            class="h-full rounded-full transition-all duration-300 {data.summary.recoveryRate >= 100
+            class="h-full rounded-full transition-[width] duration-300 ease-out {data.summary.recoveryRate >= 100
               ? 'bg-emerald-700'
               : 'bg-[#735d33]'}"
             style="width: {Math.min(100, data.summary.recoveryRate)}%"

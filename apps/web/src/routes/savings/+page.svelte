@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatRupiah } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
+  import { softReveal } from "$lib/utils/motion";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import HelpHint from "$lib/components/ui/HelpHint.svelte";
   import ToastBanner from "$lib/components/ui/ToastBanner.svelte";
@@ -880,7 +881,7 @@
 
     <!-- Tab 1: Target Keseluruhan & Grafik -->
     {#if activeTab === "target"}
-      <section class="space-y-5">
+      <section in:softReveal={{ direction: "in", y: 6, duration: 180 }} class="space-y-5">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div class="bg-[#fefefe] p-5 rounded-2xl border border-stone-200 space-y-1">
             <div class="text-sm font-medium text-stone-600">Total Tabungan Terkumpul</div>
@@ -922,7 +923,7 @@
 
     <!-- Tab 2: Wadah Simpan & Kontribusi Penabung -->
     {:else if activeTab === "wallets"}
-      <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <section in:softReveal={{ direction: "in", y: 6, duration: 180 }} class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="bg-[#fefefe] rounded-2xl border border-stone-200 p-5 space-y-4">
           <div class="flex items-center justify-between pb-3 border-b border-stone-100">
             <h3 class="text-base font-bold text-stone-900 flex items-center gap-2">
@@ -974,7 +975,7 @@
                   </span>
                 </div>
                 <div class="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
-                  <div class="bg-emerald-700 h-full rounded-full" style="width: {s.percentage}%"></div>
+                  <div class="bg-emerald-700 h-full rounded-full transition-[width] duration-300 ease-out" style="width: {s.percentage}%"></div>
                 </div>
                 <div class="text-xs text-stone-600">{s.count} kali setoran tercatat</div>
               </div>
@@ -985,20 +986,22 @@
 
     <!-- Tab 3: Riwayat Setoran -->
     {:else}
-      <SavingsTransactions
-        transactions={filteredTransactions}
-        saverOptions={SAVER_OPTIONS}
-        {instrumentLabels}
-        {depositTypeBadges}
-        bind:tableFilterType
-        bind:tableFilterInstrument
-        bind:tableFilterSaver
-        onEditTx={openEditModal}
-        onDeleteTx={handleDeleteTx}
-        onOpenHistory={openHistoryModal}
-        onOpenDeleted={openDeletedModal}
-        onAddTx={openAddTxModal}
-      />
+      <div in:softReveal={{ direction: "in", y: 6, duration: 180 }}>
+        <SavingsTransactions
+          transactions={filteredTransactions}
+          saverOptions={SAVER_OPTIONS}
+          {instrumentLabels}
+          {depositTypeBadges}
+          bind:tableFilterType
+          bind:tableFilterInstrument
+          bind:tableFilterSaver
+          onEditTx={openEditModal}
+          onDeleteTx={handleDeleteTx}
+          onOpenHistory={openHistoryModal}
+          onOpenDeleted={openDeletedModal}
+          onAddTx={openAddTxModal}
+        />
+      </div>
     {/if}
   {/if}
 </div>

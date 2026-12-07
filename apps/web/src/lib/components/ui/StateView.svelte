@@ -50,7 +50,7 @@
   {#if actionLabel && actionHref}
     <a
       href={actionHref}
-      class="mt-1 min-h-[44px] px-5 py-2.5 bg-stone-900 hover:bg-stone-800 text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center transition-colors"
+      class="wp-tactile mt-1 min-h-[44px] px-5 py-2.5 bg-stone-900 hover:bg-stone-800 text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center"
     >
       {actionLabel}
     </a>

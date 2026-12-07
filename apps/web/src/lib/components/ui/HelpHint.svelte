@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { slide } from "svelte/transition";
   import HelpCircle from "lucide-svelte/icons/help-circle";
+  import { easeEmilOut, prefersReducedMotion } from "$lib/utils/motion";
 
   interface Props {
     label: string;
@@ -23,6 +25,7 @@
 
   {#if open}
     <div
+      transition:slide={{ duration: prefersReducedMotion() ? 0 : 200, easing: easeEmilOut }}
       class="mt-2 p-3.5 rounded-xl bg-stone-100 border border-stone-200 text-sm text-stone-800 leading-relaxed max-w-xl"
     >
       {text}

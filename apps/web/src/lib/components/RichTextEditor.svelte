@@ -93,7 +93,7 @@
 </script>
 
 <div
-  class="w-full rounded-lg border border-stone-300 bg-white transition-all shadow-2xs focus-within:border-stone-800 focus-within:ring-2 focus-within:ring-stone-800/10 {className} {disabled ? 'opacity-60 pointer-events-none' : ''}"
+  class="w-full rounded-lg border border-stone-300 bg-white transition-[border-color,box-shadow] shadow-2xs focus-within:border-stone-800 focus-within:ring-2 focus-within:ring-stone-800/10 {className} {disabled ? 'opacity-60 pointer-events-none' : ''}"
 >
   <!-- WYSIWYG Toolbar -->
   <div class="flex flex-wrap items-center gap-1 p-2 bg-stone-50 border-b border-stone-200 rounded-t-lg select-none">

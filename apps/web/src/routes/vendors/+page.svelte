@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatRupiah } from "@wedding/shared-utils";
   import { invalidateAll } from "$app/navigation";
+  import { softReveal } from "$lib/utils/motion";
   import PageHeader from "$lib/components/ui/PageHeader.svelte";
   import ToastBanner from "$lib/components/ui/ToastBanner.svelte";
   import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
@@ -538,6 +539,7 @@
   </div>
 
   {#if activeTab === "list"}
+    <div in:softReveal={{ direction: "in", y: 6, duration: 180 }} class="space-y-6">
     <!-- Bar Pencarian & Filter Responsif -->
     <div class="bg-[#fefefe] p-4 rounded-2xl border border-stone-200 grid grid-cols-1 md:grid-cols-3 gap-3">
       <div class="relative">
@@ -668,7 +670,7 @@
                   href="https://wa.me/{v.contactPhone.replace(/\D/g, '')}"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-xl border border-emerald-200"
+                  class="wp-tactile min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-xl border border-emerald-200"
                 >
                   <MessageSquare class="w-4 h-4" aria-hidden="true" />
                   <span>WhatsApp</span>
@@ -711,9 +713,10 @@
         {/each}
       </div>
     {/if}
+    </div>
   {:else}
     <!-- Pencocokan Vendor -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div in:softReveal={{ direction: "in", y: 6, duration: 180 }} class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div class="bg-[#fefefe] rounded-2xl p-5 border border-stone-200 h-fit space-y-4">
         <div>
           <h2 class="font-bold text-base text-stone-900">Kriteria Pencarian</h2>
