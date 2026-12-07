@@ -96,99 +96,109 @@
   class="w-full rounded-lg border border-stone-300 bg-white transition-all shadow-2xs focus-within:border-stone-800 focus-within:ring-2 focus-within:ring-stone-800/10 {className} {disabled ? 'opacity-60 pointer-events-none' : ''}"
 >
   <!-- WYSIWYG Toolbar -->
-  <div class="flex flex-wrap items-center gap-0.5 p-1.5 bg-stone-50 border-b border-stone-200 rounded-t-lg select-none">
+  <div class="flex flex-wrap items-center gap-1 p-2 bg-stone-50 border-b border-stone-200 rounded-t-lg select-none">
     <button
       type="button"
       onclick={() => format("bold")}
-      class="p-1.5 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer"
-      title="Tebal (Bold - Ctrl+B)"
+      aria-label="Tebalkan teks"
+      class="min-h-[36px] min-w-[36px] p-2 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+      title="Tebal (Ctrl+B)"
     >
-      <Bold class="w-3.5 h-3.5" />
+      <Bold class="w-4 h-4" aria-hidden="true" />
     </button>
     <button
       type="button"
       onclick={() => format("italic")}
-      class="p-1.5 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer"
-      title="Miring (Italic - Ctrl+I)"
+      aria-label="Miringkan teks"
+      class="min-h-[36px] min-w-[36px] p-2 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+      title="Miring (Ctrl+I)"
     >
-      <Italic class="w-3.5 h-3.5" />
+      <Italic class="w-4 h-4" aria-hidden="true" />
     </button>
     <button
       type="button"
       onclick={() => format("underline")}
-      class="p-1.5 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer"
-      title="Garis Bawah (Underline - Ctrl+U)"
+      aria-label="Garis bawah teks"
+      class="min-h-[36px] min-w-[36px] p-2 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+      title="Garis Bawah (Ctrl+U)"
     >
-      <Underline class="w-3.5 h-3.5" />
+      <Underline class="w-4 h-4" aria-hidden="true" />
     </button>
     <button
       type="button"
       onclick={() => format("strikeThrough")}
-      class="p-1.5 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer"
-      title="Coret (Strikethrough)"
+      aria-label="Coret teks"
+      class="min-h-[36px] min-w-[36px] p-2 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+      title="Coret"
     >
-      <Strikethrough class="w-3.5 h-3.5" />
+      <Strikethrough class="w-4 h-4" aria-hidden="true" />
     </button>
 
-    <div class="w-px h-4 bg-stone-300 mx-1"></div>
+    <div class="w-px h-5 bg-stone-300 mx-0.5"></div>
 
     <button
       type="button"
       onclick={toggleHeading}
-      class="p-1.5 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center gap-0.5"
-      title="Judul Bagian (Heading 3)"
+      aria-label="Judul bagian"
+      class="min-h-[36px] px-2 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center gap-1"
+      title="Judul Bagian"
     >
-      <Heading class="w-3.5 h-3.5" />
-      <span class="text-[10px] font-bold">H3</span>
+      <Heading class="w-4 h-4" aria-hidden="true" />
+      <span class="text-xs font-bold">Judul</span>
     </button>
     <button
       type="button"
       onclick={() => format("insertUnorderedList")}
-      class="p-1.5 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer"
-      title="Daftar Poin (Bullet List)"
+      aria-label="Daftar poin"
+      class="min-h-[36px] min-w-[36px] p-2 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+      title="Daftar Poin"
     >
-      <List class="w-3.5 h-3.5" />
+      <List class="w-4 h-4" aria-hidden="true" />
     </button>
     <button
       type="button"
       onclick={() => format("insertOrderedList")}
-      class="p-1.5 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer"
-      title="Daftar Nomor (Numbered List)"
+      aria-label="Daftar bernomor"
+      class="min-h-[36px] min-w-[36px] p-2 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+      title="Daftar Nomor"
     >
-      <ListOrdered class="w-3.5 h-3.5" />
+      <ListOrdered class="w-4 h-4" aria-hidden="true" />
     </button>
     <button
       type="button"
       onclick={toggleBlockquote}
-      class="p-1.5 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer"
-      title="Kutipan / Catatan Penting (Blockquote)"
+      aria-label="Kutipan penting"
+      class="min-h-[36px] min-w-[36px] p-2 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+      title="Catatan Penting"
     >
-      <Quote class="w-3.5 h-3.5" />
+      <Quote class="w-4 h-4" aria-hidden="true" />
     </button>
 
-    <div class="w-px h-4 bg-stone-300 mx-1"></div>
+    <div class="w-px h-5 bg-stone-300 mx-0.5"></div>
 
     <button
       type="button"
       onclick={handleAddLink}
-      class="p-1.5 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer"
-      title="Sisipkan Tautan URL"
+      aria-label="Sisipkan tautan"
+      class="min-h-[36px] min-w-[36px] p-2 rounded hover:bg-stone-200/80 text-stone-700 transition-colors cursor-pointer inline-flex items-center justify-center"
+      title="Sisipkan Tautan"
     >
-      <Link class="w-3.5 h-3.5" />
+      <Link class="w-4 h-4" aria-hidden="true" />
     </button>
 
     <div class="ml-auto flex items-center">
       <button
         type="button"
         onclick={() => (isSourceMode = !isSourceMode)}
-        class="px-2 py-1 text-[10px] font-medium rounded hover:bg-stone-200 text-stone-600 transition-colors cursor-pointer inline-flex items-center gap-1"
-        title="Beralih mode tampilan Visual / HTML"
+        aria-label={isSourceMode ? "Kembali ke tampilan visual" : "Lihat mode teks mentah"}
+        class="min-h-[36px] px-2.5 py-1 text-xs font-medium rounded hover:bg-stone-200 text-stone-700 transition-colors cursor-pointer inline-flex items-center gap-1"
+        title="Beralih mode tampilan"
       >
         {#if isSourceMode}
-          <Eye class="w-3 h-3 text-stone-700" />
+          <Eye class="w-3.5 h-3.5 text-stone-700" aria-hidden="true" />
           <span>Visual</span>
         {:else}
-          <Code class="w-3 h-3 text-stone-700" />
+          <Code class="w-3.5 h-3.5 text-stone-700" aria-hidden="true" />
           <span>HTML</span>
         {/if}
       </button>
@@ -200,9 +210,9 @@
     <textarea
       bind:value
       {disabled}
-      class="w-full p-3 font-mono text-xs text-stone-800 bg-stone-50 rounded-b-lg focus:outline-none resize-y"
+      class="w-full p-3 text-sm text-stone-800 bg-stone-50 rounded-b-lg focus:outline-none resize-y"
       style="min-height: {minHeight}; max-height: {maxHeight};"
-      placeholder="Kode HTML catatan..."
+      placeholder="Isi catatan dalam format HTML..."
     ></textarea>
   {:else}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -213,7 +223,7 @@
       onfocus={() => (isFocused = true)}
       onblur={() => (isFocused = false)}
       data-placeholder={placeholder}
-      class="wysiwyg-content w-full p-3 text-xs text-stone-900 rounded-b-lg focus:outline-none overflow-y-auto leading-relaxed"
+      class="wysiwyg-content w-full p-3 text-sm text-stone-900 rounded-b-lg focus:outline-none overflow-y-auto leading-relaxed"
       style="min-height: {minHeight}; max-height: {maxHeight};"
     ></div>
   {/if}
@@ -222,7 +232,7 @@
 <style>
   .wysiwyg-content:empty:before {
     content: attr(data-placeholder);
-    color: #a79c8a;
+    color: #5c5447;
     pointer-events: none;
     display: block;
   }
@@ -278,7 +288,7 @@
 
   :global(.wysiwyg-content a),
   :global(.prose-vendor a) {
-    color: #8f7440;
+    color: #735d33;
     text-decoration: underline;
     font-weight: 500;
   }

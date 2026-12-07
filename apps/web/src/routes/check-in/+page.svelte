@@ -1,53 +1,79 @@
 <script lang="ts">
-  import { invalidateAll } from "$app/navigation";
   import { onMount } from "svelte";
-  	import QrCode from 'lucide-svelte/icons/qr-code';
-	import Search from 'lucide-svelte/icons/search';
-	import CheckCircle2 from 'lucide-svelte/icons/check-circle-2';
-	import AlertTriangle from 'lucide-svelte/icons/alert-triangle';
-	import XCircle from 'lucide-svelte/icons/x-circle';
-	import WifiOff from 'lucide-svelte/icons/wifi-off';
-	import UserCheck from 'lucide-svelte/icons/user-check';
-	import ShieldAlert from 'lucide-svelte/icons/shield-alert';
+  import { invalidateAll } from "$app/navigation";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import HelpHint from "$lib/components/ui/HelpHint.svelte";
+  import ToastBanner from "$lib/components/ui/ToastBanner.svelte";
+  import StateView from "$lib/components/ui/StateView.svelte";
+
+  import QrCode from "lucide-svelte/icons/qr-code";
+  import Search from "lucide-svelte/icons/search";
+  import Wifi from "lucide-svelte/icons/wifi";
+  import WifiOff from "lucide-svelte/icons/wifi-off";
+  import RefreshCw from "lucide-svelte/icons/refresh-cw";
+  import UserCheck from "lucide-svelte/icons/user-check";
+  import AlertCircle from "lucide-svelte/icons/alert-circle";
 
   let { data } = $props();
-  const stats = $derived(data.stats);
 
-  let scanToken = $state("");
+  const REL_LABELS: Record<string, string> = {
+    family_bride: "Keluarga Wanita",
+    family_groom: "Keluarga Pria",
+    friend_bride: "Teman Wanita",
+    friend_groom: "Teman Pria",
+    colleague: "Rekan Kerja",
+    other: "Lainnya",
+  };
+
+  function formatRelation(rel: string | null | undefined): string {
+    if (!rel) return "Tamu";
+    return REL_LABELS[rel] || rel.replace(/_/g, " ");
+  }
+
+  let qrTokenInput = $state("");
   let manualSearch = $state("");
-  let checkInResult = $state<any>(null);
   let isProcessing = $state(false);
+  let scanFeedback = $state<{
+    tone: "success" | "error" | "info";
+    message: string;
+    detail?: string;
+  } | null>(null);
 
-  // Duplicate override state
-  let showOverrideConfirm = $state(false);
-  let overrideReason = $state("");
+  let showOverridePrompt = $state(false);
+  let overrideReasonInput = $state("Anggota keluarga lain menyusul hadir");
 
-  // Offline queue
-  let offlineQueue = $state<Array<{ token: string; timestamp: string }>>([]);
   let isOnline = $state(true);
+  let offlineQueue = $state<Array<{ token: string; scannedAt: string; deviceInfo: string }>>([]);
 
   onMount(() => {
     isOnline = navigator.onLine;
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", () => (isOnline = false));
-
     const saved = localStorage.getItem("wedding_offline_checkins");
     if (saved) {
       try {
         offlineQueue = JSON.parse(saved);
-      } catch {}
+      } catch {
+        offlineQueue = [];
+      }
     }
+
+    const handleOnline = () => {
+      isOnline = true;
+    };
+    const handleOffline = () => {
+      isOnline = false;
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
   });
 
-  async function handleOnline() {
-    isOnline = true;
-    if (offlineQueue.length > 0) {
-      await syncOfflineQueue();
-    }
-  }
-
-  async function syncOfflineQueue() {
-    if (offlineQueue.length === 0) return;
+  async function syncOfflineCheckins() {
+    if (offlineQueue.length === 0 || !isOnline) return;
+    isProcessing = true;
     try {
       const res = await fetch("/api/check-in/sync-offline", {
         method: "POST",
@@ -58,34 +84,54 @@
         }),
       });
       if (res.ok) {
+        const syncedCount = offlineQueue.length;
         offlineQueue = [];
         localStorage.removeItem("wedding_offline_checkins");
+        scanFeedback = {
+          tone: "success",
+          message: `${syncedCount} data check-in offline berhasil dikirim ke server.`,
+        };
         await invalidateAll();
+      } else {
+        scanFeedback = {
+          tone: "error",
+          message: "Gagal mengirim antrean data offline. Coba lagi sebentar.",
+        };
       }
-    } catch {}
+    } catch {
+      scanFeedback = {
+        tone: "error",
+        message: "Gangguan koneksi saat mengirim data offline.",
+      };
+    } finally {
+      isProcessing = false;
+    }
   }
 
-  async function handleQrCheckIn(override = false) {
-    const token = scanToken.trim();
+  async function processQrScan(override = false) {
+    const token = qrTokenInput.trim();
     if (!token) return;
     isProcessing = true;
-    checkInResult = null;
+    scanFeedback = null;
 
-    // Offline degradation mode
-    if (!navigator.onLine) {
-      const record = { token, timestamp: new Date().toISOString() };
-      offlineQueue = [...offlineQueue, record];
-      localStorage.setItem(
-        "wedding_offline_checkins",
-        JSON.stringify(offlineQueue),
-      );
-      checkInResult = {
-        status: "checked_in",
-        message:
-          "Tersimpan dalam antrian offline. Sinkronisasi otomatis saat online kembali.",
-        guestGroup: { name: "Tamu (Mode Offline)", attendeesCount: 1 },
+    if (!isOnline) {
+      const nextQueue = [
+        ...offlineQueue,
+        {
+          token,
+          scannedAt: new Date().toISOString(),
+          deviceInfo: navigator.userAgent,
+        },
+      ];
+      offlineQueue = nextQueue;
+      localStorage.setItem("wedding_offline_checkins", JSON.stringify(nextQueue));
+      qrTokenInput = "";
+      showOverridePrompt = false;
+      scanFeedback = {
+        tone: "info",
+        message: "Tersimpan di HP (mode offline).",
+        detail: "Data akan masuk ke server saat tombol Kirim Data Offline ditekan setelah internet tersambung.",
       };
-      scanToken = "";
       isProcessing = false;
       return;
     }
@@ -99,26 +145,46 @@
           weddingId: data.weddingId,
           deviceInfo: navigator.userAgent,
           override,
-          overrideReason: override
-            ? overrideReason || "Override oleh resepsionis"
-            : undefined,
+          overrideReason: override ? overrideReasonInput.trim() || "Kehadiran susulan" : null,
         }),
       });
 
-      const json = await res.json();
-      checkInResult = json.data;
-
-      if (checkInResult?.status === "already_checked_in") {
-        showOverrideConfirm = true;
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.data) {
+        const d = json.data;
+        if (d.status === "checked_in") {
+          scanFeedback = {
+            tone: "success",
+            message: d.guestGroup
+              ? `Selamat datang, ${d.guestGroup.name} (${d.guestGroup.attendeesCount} orang).`
+              : d.message || "Check-in berhasil dicatat.",
+          };
+          qrTokenInput = "";
+          showOverridePrompt = false;
+          await invalidateAll();
+        } else if (d.status === "already_checked_in") {
+          scanFeedback = {
+            tone: "info",
+            message: d.message || "Tamu ini sudah melakukan check-in sebelumnya.",
+            detail: "Jika ada anggota keluarga atau rombongan yang baru menyusul hadir, Anda dapat mencatat ulang di bawah ini.",
+          };
+          showOverridePrompt = true;
+        } else {
+          scanFeedback = {
+            tone: "error",
+            message: d.message || "Kode QR atau token tidak dikenali.",
+          };
+        }
       } else {
-        showOverrideConfirm = false;
-        scanToken = "";
-        await invalidateAll();
+        scanFeedback = {
+          tone: "error",
+          message: json?.error?.message || "Gagal memproses check-in QR.",
+        };
       }
-    } catch (err) {
-      checkInResult = {
-        status: "invalid",
-        message: "Gagal menghubungi server. Periksa status jaringan.",
+    } catch {
+      scanFeedback = {
+        tone: "error",
+        message: "Gangguan jaringan saat memverifikasi kode QR.",
       };
     } finally {
       isProcessing = false;
@@ -126,309 +192,303 @@
   }
 
   async function handleManualCheckIn(group: any) {
-    const invitationId = group.invitation?.id;
-    if (!invitationId) return;
+    if (!group.invitation?.id) {
+      scanFeedback = {
+        tone: "error",
+        message: "Tamu ini belum memiliki tautan undangan aktif untuk check-in manual.",
+      };
+      return;
+    }
 
     isProcessing = true;
+    scanFeedback = null;
     try {
+      const attendeesCount = group.invitation?.rsvp?.attendeesCount || group.guests.length || 1;
       const res = await fetch("/api/check-in/manual", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           weddingId: data.weddingId,
-          invitationId,
-          attendeesCount:
-            group.invitation?.rsvp?.attendeesCount || group.guests.length || 1,
+          invitationId: group.invitation.id,
+          attendeesCount,
         }),
       });
-
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (res.ok) {
-        checkInResult = {
-          status: "checked_in",
-          message: `Check-in manual berhasil untuk ${group.groupName}.`,
-          guestGroup: {
-            name: group.groupName,
-            attendeesCount: json.data.attendeesCheckedIn,
-          },
+        scanFeedback = {
+          tone: "success",
+          message: `${group.groupName} berhasil dicatat hadir (${json?.data?.attendeesCheckedIn || attendeesCount} orang).`,
         };
         await invalidateAll();
+      } else {
+        scanFeedback = {
+          tone: "error",
+          message: json?.error?.message || "Gagal mencatat check-in manual.",
+        };
       }
+    } catch {
+      scanFeedback = {
+        tone: "error",
+        message: "Gangguan jaringan saat mencatat check-in manual.",
+      };
     } finally {
       isProcessing = false;
     }
   }
 
-  const searchFilteredGroups = $derived(
-    manualSearch.trim()
-      ? data.groups.filter(
-          (g: any) =>
-            g.groupName.toLowerCase().includes(manualSearch.toLowerCase()) ||
-            g.guests.some((guest: any) =>
-              guest.name.toLowerCase().includes(manualSearch.toLowerCase()),
-            ),
-        )
-      : [],
-  );
+  const searchFilteredGroups = $derived.by(() => {
+    const q = manualSearch.toLowerCase().trim();
+    if (!q) return [];
+    return (data.groups || []).filter(
+      (g: any) =>
+        (g.groupName || "").toLowerCase().includes(q) ||
+        (g.guests || []).some((m: any) => (m.name || "").toLowerCase().includes(q)),
+    );
+  });
+
+  const stats = $derived(data.stats);
 </script>
 
 <svelte:head>
   <title>Check-in Hari H - Personal Wedding Planner</title>
 </svelte:head>
 
-<div class="space-y-6 max-w-4xl mx-auto">
-  <!-- Header Title -->
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-stone-200 shadow-2xs">
-    <div>
-      <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[11px] font-medium mb-1.5">
-        <QrCode class="w-3.5 h-3.5 text-stone-600" />
-        <span>Buku Tamu Digital & Presensi</span>
-      </div>
-      <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-        Check-in Hari H
-      </h1>
-      <p class="text-xs text-stone-500 mt-1">
-        Pindai QR code undangan atau cari nama tamu untuk mencatat kehadiran tamu secara real-time di hari H
-      </p>
-    </div>
-  </div>
-  <!-- Network status banner if offline -->
-  {#if !isOnline}
-    <div
-      class="p-3 bg-amber-600 text-white font-medium text-xs rounded-xl shadow-xs text-center flex justify-between items-center"
-    >
-      <div class="flex items-center gap-2">
-        <WifiOff class="w-4 h-4" />
-        <span
-          >Mode Offline Aktif: Data check-in disimpan lokal di perangkat ini.</span
-        >
-      </div>
-      <span class="text-[11px] bg-amber-700 px-2 py-0.5 rounded"
-        >{offlineQueue.length} antrian</span
+<div class="space-y-6">
+  <PageHeader
+    title="Check-in Tamu Hari H"
+    description="Catat kehadiran tamu di meja penerima tamu lewat kode QR atau pencarian nama. Tetap berjalan saat sinyal HP terputus."
+  >
+    {#snippet actions()}
+      <div
+        class="min-h-[44px] px-3.5 py-2 rounded-xl border text-sm font-semibold inline-flex items-center gap-2 {isOnline
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          : 'bg-rose-50 border-rose-200 text-rose-900'}"
       >
+        {#if isOnline}
+          <Wifi class="w-4 h-4 text-emerald-700" aria-hidden="true" />
+          <span>Terhubung Internet</span>
+        {:else}
+          <WifiOff class="w-4 h-4 text-rose-700" aria-hidden="true" />
+          <span>Mode Offline</span>
+        {/if}
+      </div>
+
+      {#if offlineQueue.length > 0}
+        <button
+          type="button"
+          onclick={syncOfflineCheckins}
+          disabled={!isOnline || isProcessing}
+          class="min-h-[48px] px-4 py-2.5 rounded-xl bg-[#735d33] hover:bg-[#5c4a28] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+        >
+          <RefreshCw class="w-4 h-4" aria-hidden="true" />
+          <span>Kirim Data Offline ({offlineQueue.length})</span>
+        </button>
+      {/if}
+    {/snippet}
+  </PageHeader>
+
+  <div class="-mt-3">
+    <HelpHint
+      label="Cara pakai di meja penerima tamu"
+      text="Masukkan atau tempel kode dari kartu QR tamu, lalu tekan Catat Masuk. Jika tamu lupa membawa QR, ketik namanya pada kolom Cari Nama Tamu di bawah lalu tekan Hadir."
+    />
+  </div>
+
+  <!-- 3 Kartu Statistik Utama -->
+  <section aria-label="Ringkasan Kehadiran Hari H" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="bg-[#fefefe] p-5 rounded-2xl border border-stone-200 space-y-1">
+      <p class="text-xs font-semibold uppercase tracking-wide text-[#5c5447]">Sudah Hadir</p>
+      <p class="text-2xl font-bold text-emerald-900 tabular-nums">
+        {stats?.totalCheckedIn ?? 0} <span class="text-base font-medium text-stone-600">Orang</span>
+      </p>
+      <p class="text-xs text-stone-600">Tercatat di meja penerima tamu</p>
+    </div>
+
+    <div class="bg-[#fefefe] p-5 rounded-2xl border border-stone-200 space-y-1">
+      <p class="text-xs font-semibold uppercase tracking-wide text-[#5c5447]">Belum Datang</p>
+      <p class="text-2xl font-bold text-[#735d33] tabular-nums">
+        {stats?.remainingToArrive ?? 0} <span class="text-base font-medium text-stone-600">Orang</span>
+      </p>
+      <p class="text-xs text-stone-600">Dari konfirmasi hadir ({stats?.totalConfirmed ?? 0} orang)</p>
+    </div>
+
+    <div class="bg-[#fefefe] p-5 rounded-2xl border border-stone-200 space-y-1">
+      <p class="text-xs font-semibold uppercase tracking-wide text-[#5c5447]">Total Diundang</p>
+      <p class="text-2xl font-bold text-stone-900 tabular-nums">
+        {stats?.totalInvited ?? 0} <span class="text-base font-medium text-stone-600">Orang</span>
+      </p>
+      <p class="text-xs text-stone-600">Seluruh daftar undangan aktif</p>
+    </div>
+  </section>
+
+  <!-- Feedback Banner -->
+  {#if scanFeedback}
+    <div class="space-y-1">
+      <ToastBanner
+        message={scanFeedback.detail ? `${scanFeedback.message} ${scanFeedback.detail}` : scanFeedback.message}
+        tone={scanFeedback.tone}
+        ondismiss={() => (scanFeedback = null)}
+      />
     </div>
   {/if}
 
-  <!-- Header Stats for Hari H -->
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-    <div class="bg-white p-3.5 rounded-xl border border-stone-200 shadow-2xs">
-      <div class="text-[11px] text-stone-500">Total Diundang</div>
-      <div class="text-xl font-bold text-stone-900 mt-0.5 tabular-nums">
-        {stats?.totalInvited || 0}
+  <!-- Panel Scan / Input Kode QR -->
+  <section aria-label="Catat dengan Kode QR" class="bg-[#fefefe] rounded-2xl p-5 sm:p-6 border border-stone-200 space-y-4">
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 rounded-xl bg-[#faf6ed] border border-stone-200 flex items-center justify-center shrink-0">
+        <QrCode class="w-5 h-5 text-[#735d33]" aria-hidden="true" />
       </div>
-    </div>
-    <div class="bg-white p-3.5 rounded-xl border border-stone-200 shadow-2xs">
-      <div class="text-[11px] text-emerald-700 font-medium">
-        Konfirmasi Hadir
+      <div>
+        <h2 class="text-base font-bold text-stone-900">Catat dengan Kode QR Undangan</h2>
+        <p class="text-xs text-stone-600">Arahkan alat pemindai ke kotak ini atau ketik kode token undangan.</p>
       </div>
-      <div class="text-xl font-bold text-emerald-700 mt-0.5 tabular-nums">
-        {stats?.totalConfirmed || 0}
-      </div>
-    </div>
-    <div class="bg-white p-3.5 rounded-xl border border-stone-200 shadow-2xs">
-      <div class="text-[11px] text-stone-900 font-medium">
-        Telah Hadir (Check-in)
-      </div>
-      <div class="text-xl font-bold text-stone-900 mt-0.5 tabular-nums">
-        {stats?.totalCheckedIn || 0}
-      </div>
-    </div>
-    <div class="bg-white p-3.5 rounded-xl border border-stone-200 shadow-2xs">
-      <div class="text-[11px] text-stone-500">Belum Tiba</div>
-      <div class="text-xl font-bold text-stone-500 mt-0.5 tabular-nums">
-        {stats?.remainingToArrive || 0}
-      </div>
-    </div>
-  </div>
-
-  <!-- QR Scanner & Token Input Area -->
-  <div
-    class="bg-white rounded-xl p-6 sm:p-8 border border-stone-200 shadow-xs space-y-4"
-  >
-    <div class="text-center space-y-1">
-      <div
-        class="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center text-stone-700 mx-auto mb-2"
-      >
-        <QrCode class="w-5 h-5 text-stone-800" />
-      </div>
-      <h2 class="text-base font-bold text-stone-900">
-        Verifikasi Check-in Resepsionis
-      </h2>
-      <p class="text-xs text-stone-500">
-        Scan QR code tiket tamu atau ketik/paste token untuk mencatat kehadiran
-        seketika
-      </p>
     </div>
 
     <form
       onsubmit={(e) => {
         e.preventDefault();
-        handleQrCheckIn(false);
+        processQrScan(false);
       }}
-      class="flex gap-2 max-w-md mx-auto"
+      class="flex flex-col sm:flex-row gap-2.5"
     >
       <input
         type="text"
-        bind:value={scanToken}
-        placeholder="Tempel / Scan Token QR di sini..."
-        class="flex-1 px-4 py-2.5 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-stone-900 bg-stone-50/50"
+        bind:value={qrTokenInput}
+        aria-label="Kode QR atau token undangan"
+        placeholder="Tempel atau ketik kode QR tamu di sini..."
+        class="flex-1 min-h-[48px] px-4 py-3 bg-stone-50 border border-stone-300 rounded-xl text-base text-stone-900 font-mono"
       />
       <button
         type="submit"
-        disabled={isProcessing || !scanToken.trim()}
-        class="px-5 py-2.5 bg-stone-900 hover:bg-stone-800 text-white font-semibold text-xs rounded-lg shadow-xs cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+        disabled={isProcessing || !qrTokenInput.trim()}
+        class="min-h-[48px] px-6 py-3 rounded-xl bg-[#2c3834] hover:bg-[#15211b] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 transition-colors shrink-0"
       >
-        <UserCheck class="w-3.5 h-3.5" />
-        <span>{isProcessing ? "Verifikasi..." : "Check-in"}</span>
+        <UserCheck class="w-4 h-4" aria-hidden="true" />
+        <span>{isProcessing ? "Memeriksa..." : "Catat Masuk"}</span>
       </button>
     </form>
 
-    <!-- Result Alert Card -->
-    {#if checkInResult}
-      <div
-        class="p-5 rounded-xl text-center space-y-2 {checkInResult.status ===
-        'checked_in'
-          ? 'bg-emerald-50 border border-emerald-200 text-emerald-900'
-          : checkInResult.status === 'already_checked_in'
-            ? 'bg-amber-50 border border-amber-200 text-amber-900'
-            : 'bg-rose-50 border border-rose-200 text-rose-900'}"
-      >
-        <div class="flex justify-center mb-1">
-          {#if checkInResult.status === "checked_in"}
-            <CheckCircle2 class="w-6 h-6 text-emerald-600" />
-          {:else if checkInResult.status === "already_checked_in"}
-            <AlertTriangle class="w-6 h-6 text-amber-600" />
-          {:else}
-            <XCircle class="w-6 h-6 text-rose-600" />
-          {/if}
-        </div>
-        <h3 class="font-bold text-sm">{checkInResult.message}</h3>
-
-        {#if checkInResult.guestGroup}
-          <p class="text-xs font-medium text-stone-700">
-            {checkInResult.guestGroup.name} &bull; {checkInResult.guestGroup
-              .attendeesCount} Tamu Hadir
-          </p>
-        {/if}
-
-        <!-- Override option if duplicate -->
-        {#if showOverrideConfirm}
-          <div
-            class="mt-4 pt-3 border-t border-amber-200 space-y-2 max-w-sm mx-auto"
-          >
-            <p class="text-xs text-amber-900">
-              Tamu ini telah tercatat masuk sebelumnya. Konfirmasi override jika
-              ini adalah rombongan susulan yang sah.
+    {#if showOverridePrompt}
+      <div class="rounded-xl bg-[#faf6ed] border border-[#735d33]/40 p-4 space-y-3">
+        <div class="flex items-start gap-2.5">
+          <AlertCircle class="w-5 h-5 text-[#735d33] shrink-0 mt-0.5" aria-hidden="true" />
+          <div class="space-y-1">
+            <h3 class="text-sm font-bold text-stone-900">Tamu Sudah Check-in Sebelumnya</h3>
+            <p class="text-xs text-stone-700 leading-relaxed">
+              Isi alasan singkat jika tetap ingin mencatat kedatangan anggota rombongan tambahan.
             </p>
-            <input
-              type="text"
-              bind:value={overrideReason}
-              placeholder="Alasan override (cth. Anggota keluarga menyusul)"
-              class="w-full px-3 py-1.5 text-xs bg-white rounded border border-amber-300"
-            />
-            <button
-              onclick={() => handleQrCheckIn(true)}
-              class="w-full py-2 bg-amber-700 hover:bg-amber-800 text-white font-semibold text-xs rounded-lg inline-flex items-center justify-center gap-1.5"
-            >
-              <ShieldAlert class="w-3.5 h-3.5" />
-              <span>Konfirmasi Override Check-in</span>
-            </button>
           </div>
-        {/if}
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input
+            type="text"
+            bind:value={overrideReasonInput}
+            aria-label="Alasan pencatatan ulang"
+            placeholder="Contoh: Anggota keluarga lain menyusul hadir"
+            class="flex-1 min-h-[44px] px-3.5 py-2 bg-white border border-stone-300 rounded-xl text-base sm:text-sm text-stone-900"
+          />
+          <button
+            type="button"
+            onclick={() => processQrScan(true)}
+            disabled={isProcessing}
+            class="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#735d33] hover:bg-[#5c4a28] text-white text-sm font-semibold disabled:opacity-50 transition-colors shrink-0"
+          >
+            Catat Ulang Kehadiran Tambahan
+          </button>
+        </div>
       </div>
     {/if}
-  </div>
+  </section>
 
-  <!-- Manual Search & Fallback Area -->
-  <div
-    class="bg-white rounded-xl p-6 border border-stone-200 shadow-2xs space-y-4"
-  >
-    <div class="flex items-center space-x-2">
-      <Search class="w-4 h-4 text-stone-700" />
-      <h3 class="text-xs font-bold text-stone-900 tracking-tight uppercase">
-        Pencarian Tamu Manual (Tanpa QR Pass)
-      </h3>
+  <!-- Pencarian Tamu Manual -->
+  <section aria-label="Pencarian Tamu Manual" class="bg-[#fefefe] rounded-2xl p-5 sm:p-6 border border-stone-200 space-y-4">
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center shrink-0">
+        <Search class="w-5 h-5 text-stone-700" aria-hidden="true" />
+      </div>
+      <div>
+        <h2 class="text-base font-bold text-stone-900">Cari Nama Tamu (Tanpa QR)</h2>
+        <p class="text-xs text-stone-600">Ketik nama tamu atau keluarga untuk menandai hadir secara manual.</p>
+      </div>
     </div>
 
     <input
-      type="text"
+      type="search"
       bind:value={manualSearch}
-      placeholder="Ketik nama tamu atau nama keluarga..."
-      class="w-full px-3.5 py-2 text-xs rounded-lg border border-stone-300 bg-stone-50/50"
+      aria-label="Ketik nama tamu atau nama keluarga"
+      placeholder="Ketik minimal 1 huruf nama tamu atau keluarga..."
+      class="w-full min-h-[48px] px-4 py-3 bg-stone-50 border border-stone-300 rounded-xl text-base text-stone-900"
     />
 
-    {#if searchFilteredGroups.length > 0}
-      <div
-        class="divide-y divide-stone-100 max-h-60 overflow-y-auto border border-stone-200 rounded-lg"
-      >
-        {#each searchFilteredGroups as group}
-          {@const isCheckedIn = group.invitation?.rsvp?.status === "checked_in"}
-          <div
-            class="p-3 flex justify-between items-center text-xs hover:bg-stone-50"
-          >
-            <div>
-              <div class="font-medium text-stone-900">{group.groupName}</div>
-              <div class="text-[10px] text-stone-500">
-                {group.guests.map((g: any) => g.name).join(", ")} ({group.relationshipCategory})
+    {#if manualSearch.trim()}
+      {#if searchFilteredGroups.length === 0}
+        <StateView
+          variant="empty"
+          title="Nama tamu tidak ditemukan"
+          description={`Tidak ada tamu yang cocok dengan kata kunci "${manualSearch.trim()}".`}
+        />
+      {:else}
+        <div class="divide-y divide-stone-200 max-h-80 overflow-y-auto border border-stone-200 rounded-xl">
+          {#each searchFilteredGroups as group}
+            {@const isCheckedIn = group.invitation?.rsvp?.status === "checked_in"}
+            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-stone-50">
+              <div class="min-w-0 space-y-0.5">
+                <div class="font-bold text-sm text-stone-900 break-words">{group.groupName}</div>
+                <div class="text-xs text-stone-600 break-words">
+                  {(group.guests || []).map((g: any) => g.name).join(", ") || "Tamu terdata"}
+                  ({formatRelation(group.relationshipCategory)})
+                </div>
+              </div>
+
+              <div class="shrink-0">
+                {#if isCheckedIn}
+                  <span class="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 inline-flex items-center justify-center">
+                    Sudah Hadir
+                  </span>
+                {:else}
+                  <button
+                    type="button"
+                    onclick={() => handleManualCheckIn(group)}
+                    disabled={isProcessing}
+                    class="w-full sm:w-auto min-h-[48px] px-5 py-2.5 bg-[#2c3834] hover:bg-[#15211b] text-white font-semibold text-sm rounded-xl disabled:opacity-50 transition-colors"
+                  >
+                    Tandai Hadir
+                  </button>
+                {/if}
               </div>
             </div>
-
-            <div>
-              {#if isCheckedIn}
-                <span
-                  class="text-[11px] font-medium text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded"
-                >
-                  Telah Check-in
-                </span>
-              {:else}
-                <button
-                  onclick={() => handleManualCheckIn(group)}
-                  disabled={isProcessing}
-                  class="px-3 py-1 bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs rounded cursor-pointer"
-                >
-                  Check-in
-                </button>
-              {/if}
-            </div>
-          </div>
-        {/each}
-      </div>
+          {/each}
+        </div>
+      {/if}
     {/if}
-  </div>
+  </section>
 
-  <!-- Recent Check-ins Stream -->
+  <!-- Aktivitas Check-in Terbaru -->
   {#if stats?.recentCheckIns && stats.recentCheckIns.length > 0}
-    <div
-      class="bg-white rounded-xl p-6 border border-stone-200 shadow-2xs space-y-3"
-    >
-      <h3 class="text-xs font-semibold text-stone-500 uppercase tracking-wider">
-        Aktivitas Check-in Terbaru
-      </h3>
-      <div class="divide-y divide-stone-100">
+    <section aria-label="Tamu yang Baru Masuk" class="bg-[#fefefe] rounded-2xl p-5 sm:p-6 border border-stone-200 space-y-3">
+      <h2 class="text-base font-bold text-stone-900">Tamu yang Baru Hadir</h2>
+      <div class="divide-y divide-stone-200">
         {#each stats.recentCheckIns as ci}
-          <div class="py-2.5 flex justify-between items-center text-xs">
-            <div>
-              <span class="font-medium text-stone-900">{ci.groupName}</span>
-              <span class="text-stone-400 text-[11px] ml-1.5"
-                >({ci.attendeesCheckedIn} orang)</span
-              >
+          <div class="py-3 flex flex-wrap justify-between items-center gap-2 text-sm">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold text-stone-900">{ci.groupName}</span>
+              <span class="text-xs text-stone-600">({ci.attendeesCheckedIn} orang)</span>
               {#if ci.isOverride}
-                <span
-                  class="text-[9px] font-bold px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded ml-1"
-                  >OVERRIDE</span
-                >
+                <span class="text-xs font-semibold px-2 py-0.5 bg-[#faf6ed] text-[#735d33] border border-stone-300 rounded-md">
+                  Catat Ulang
+                </span>
               {/if}
             </div>
-            <span class="text-[11px] text-stone-400 tabular-nums">
+            <span class="text-xs text-stone-600 tabular-nums">
               {new Date(ci.checkedInAt).toLocaleTimeString("id-ID", {
                 hour: "2-digit",
                 minute: "2-digit",
-                second: "2-digit",
-              })}
+              })} WIB
             </span>
           </div>
         {/each}
       </div>
-    </div>
+    </section>
   {/if}
 </div>

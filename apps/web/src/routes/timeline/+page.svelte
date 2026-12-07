@@ -1,13 +1,16 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { invalidateAll } from "$app/navigation";
+  import PageHeader from "$lib/components/ui/PageHeader.svelte";
+  import ModalSheet from "$lib/components/ui/ModalSheet.svelte";
+  import ConfirmDialog from "$lib/components/ui/ConfirmDialog.svelte";
+  import ToastBanner from "$lib/components/ui/ToastBanner.svelte";
+  import StateView from "$lib/components/ui/StateView.svelte";
   import RichTextEditor from "$lib/components/RichTextEditor.svelte";
   import Plus from "lucide-svelte/icons/plus";
-  import AlertCircle from "lucide-svelte/icons/alert-circle";
-  import AlertTriangle from "lucide-svelte/icons/alert-triangle";
   import Lock from "lucide-svelte/icons/lock";
   import Check from "lucide-svelte/icons/check";
   import Clock from "lucide-svelte/icons/clock";
-  import Calendar from "lucide-svelte/icons/calendar";
   import CalendarDays from "lucide-svelte/icons/calendar-days";
   import Kanban from "lucide-svelte/icons/kanban";
   import List from "lucide-svelte/icons/list";
@@ -17,38 +20,40 @@
   import Trash2 from "lucide-svelte/icons/trash-2";
   import Eye from "lucide-svelte/icons/eye";
   import Printer from "lucide-svelte/icons/printer";
-  import CheckCircle2 from "lucide-svelte/icons/check-circle-2";
-  import Sparkles from "lucide-svelte/icons/sparkles";
   import Search from "lucide-svelte/icons/search";
-  import Filter from "lucide-svelte/icons/filter";
   import X from "lucide-svelte/icons/x";
   import Building2 from "lucide-svelte/icons/building-2";
-  import ArrowLeft from "lucide-svelte/icons/arrow-left";
-  import CalendarCheck from "lucide-svelte/icons/calendar-check";
+  import Heart from "lucide-svelte/icons/heart";
 
   let { data } = $props();
 
-  // Active View Tab: 'calendar' | 'kanban' | 'agenda'
-  let activeView = $state<"calendar" | "kanban" | "agenda">("calendar");
+  let activeView = $state<"agenda" | "calendar" | "kanban">("calendar");
+  let activeKanbanCol = $state<"todo" | "in_progress" | "blocked" | "done">("todo");
+  let selectedCalendarDateStr = $state<string>(new Date().toISOString().split("T")[0]);
 
-  // Filters & Search
+  onMount(() => {
+    if (window.innerWidth < 768) {
+      activeView = "agenda";
+    }
+  });
+
   let milestoneFilter = $state("all");
   let categoryFilter = $state("all");
   let priorityFilter = $state("all");
   let statusFilter = $state("all");
   let searchQuery = $state("");
-  let errorMessage = $state("");
+  let feedbackMsg = $state("");
+  let feedbackTone: "success" | "error" = $state("success");
 
-  // Wedding Reference
   const weddingDateStr = $derived(data.wedding?.weddingDate || null);
   const weddingDateObj = $derived(weddingDateStr ? new Date(weddingDateStr) : null);
 
-  // Calendar State
   let calCurrent = $state(new Date());
 
   $effect(() => {
     if (weddingDateObj) {
       calCurrent = new Date(weddingDateObj.getFullYear(), weddingDateObj.getMonth(), 1);
+      selectedCalendarDateStr = weddingDateStr!.split("T")[0];
     }
   });
 
@@ -56,60 +61,42 @@
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
     "Juli", "Agustus", "September", "Oktober", "November", "Desember",
   ];
-
   const DAY_NAMES_ID = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
   function prevMonth() {
     calCurrent = new Date(calCurrent.getFullYear(), calCurrent.getMonth() - 1, 1);
   }
-
   function nextMonth() {
     calCurrent = new Date(calCurrent.getFullYear(), calCurrent.getMonth() + 1, 1);
   }
-
   function goToToday() {
-    calCurrent = new Date();
+    const today = new Date();
+    calCurrent = new Date(today.getFullYear(), today.getMonth(), 1);
+    selectedCalendarDateStr = today.toISOString().split("T")[0];
   }
-
   function goToWeddingMonth() {
-    if (weddingDateObj) {
+    if (weddingDateObj && weddingDateStr) {
       calCurrent = new Date(weddingDateObj.getFullYear(), weddingDateObj.getMonth(), 1);
+      selectedCalendarDateStr = weddingDateStr.split("T")[0];
     }
   }
 
-  // Kanban Columns
-  const columns = [
-    {
-      id: "todo",
-      name: "To Do",
-      color: "bg-stone-100 text-stone-700 border-stone-200",
-      pillBg: "bg-stone-100 text-stone-700",
-    },
-    {
-      id: "in_progress",
-      name: "In Progress",
-      color: "bg-amber-50 text-amber-800 border-amber-200",
-      pillBg: "bg-amber-100 text-amber-900",
-    },
-    {
-      id: "blocked",
-      name: "Blocked",
-      color: "bg-rose-50 text-rose-800 border-rose-200",
-      pillBg: "bg-rose-100 text-rose-900",
-    },
-    {
-      id: "done",
-      name: "Done",
-      color: "bg-emerald-50 text-emerald-800 border-emerald-200",
-      pillBg: "bg-emerald-100 text-emerald-900",
-    },
+  const columns: Array<{ id: "todo" | "in_progress" | "blocked" | "done"; name: string; badge: string }> = [
+    { id: "todo", name: "Belum Mulai", badge: "bg-stone-100 text-stone-800 border-stone-300" },
+    { id: "in_progress", name: "Dikerjakan", badge: "bg-amber-50 text-amber-900 border-amber-200" },
+    { id: "blocked", name: "Tertunda", badge: "bg-rose-50 text-rose-900 border-rose-200" },
+    { id: "done", name: "Selesai", badge: "bg-emerald-50 text-emerald-900 border-emerald-200" },
   ];
 
-  const milestones = [
-    "H-12", "H-9", "H-6", "H-3", "H-1M", "H-1W", "H-1D", "H-Day",
-  ];
+  const statusLabels: Record<string, string> = {
+    todo: "Belum Mulai",
+    in_progress: "Dikerjakan",
+    blocked: "Tertunda",
+    done: "Selesai",
+  };
 
-  // Helper: Overdue check
+  const milestones = ["H-12", "H-9", "H-6", "H-3", "H-1M", "H-1W", "H-1D", "H-Day"];
+
   function isTaskOverdue(task: any): boolean {
     if (task.status === "done" || !task.dueDate) return false;
     const due = new Date(task.dueDate.split("T")[0]);
@@ -119,59 +106,36 @@
     return due < today;
   }
 
-  // Helper: Relative deadline diff
-  function getDeadlineDiffText(
-    dueDateStr: string | null | undefined,
-  ): { text: string; isPast: boolean; days: number } | null {
+  function getDeadlineDiffText(dueDateStr: string | null | undefined) {
     if (!dueDateStr) return null;
     const due = new Date(dueDateStr.split("T")[0]);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     due.setHours(0, 0, 0, 0);
-    const diffTime = due.getTime() - today.getTime();
-    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return { text: "Hari ini", isPast: false, days: 0 };
-    if (diffDays === 1) return { text: "Besok", isPast: false, days: 1 };
-    if (diffDays > 1) return { text: `Sisa ${diffDays} hari`, isPast: false, days: diffDays };
-    return { text: `Terlewat ${Math.abs(diffDays)} hari`, isPast: true, days: diffDays };
+    const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays === 0) return { text: "Hari ini", isPast: false };
+    if (diffDays === 1) return { text: "Besok", isPast: false };
+    if (diffDays > 1) return { text: `${diffDays} hari lagi`, isPast: false };
+    return { text: `Lewat ${Math.abs(diffDays)} hari`, isPast: true };
   }
 
-  // Categories list
   const availableCategories = $derived<string[]>([
     "all",
-    ...Array.from(
-      new Set<string>(
-        (data.tasks || []).map((t: any) => (t.category || "Umum") as string),
-      ),
-    ),
+    ...Array.from(new Set<string>((data.tasks || []).map((t: any) => (t.category || "Umum") as string))),
   ]);
 
-  // Derived: KPIs
   const totalTasksCount = $derived(data.tasks.length);
-  const doneTasksCount = $derived(
-    data.tasks.filter((t: any) => t.status === "done").length,
-  );
-  const inProgressTasksCount = $derived(
-    data.tasks.filter((t: any) => t.status === "in_progress").length,
-  );
+  const doneTasksCount = $derived(data.tasks.filter((t: any) => t.status === "done").length);
   const overdueTasksCount = $derived(data.tasks.filter(isTaskOverdue).length);
   const progressPercent = $derived(
     totalTasksCount > 0 ? Math.round((doneTasksCount / totalTasksCount) * 100) : 0,
   );
 
-  // Derived: Filtered Tasks
   const filteredTasks = $derived.by(() => {
     return (data.tasks || []).filter((t: any) => {
-      if (milestoneFilter !== "all" && t.milestoneLabel !== milestoneFilter) {
-        return false;
-      }
-      if (categoryFilter !== "all" && (t.category || "Umum") !== categoryFilter) {
-        return false;
-      }
-      if (priorityFilter !== "all" && t.priority !== priorityFilter) {
-        return false;
-      }
+      if (milestoneFilter !== "all" && t.milestoneLabel !== milestoneFilter) return false;
+      if (categoryFilter !== "all" && (t.category || "Umum") !== categoryFilter) return false;
+      if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
       if (statusFilter !== "all") {
         if (statusFilter === "overdue") {
           if (!isTaskOverdue(t)) return false;
@@ -181,18 +145,21 @@
       }
       if (searchQuery.trim() !== "") {
         const q = searchQuery.toLowerCase();
-        const matchTitle = t.title?.toLowerCase().includes(q);
-        const matchDesc = t.description?.toLowerCase().includes(q);
-        const matchCat = t.category?.toLowerCase().includes(q);
-        if (!matchTitle && !matchDesc && !matchCat) return false;
+        const match =
+          t.title?.toLowerCase().includes(q) ||
+          t.description?.toLowerCase().includes(q) ||
+          t.category?.toLowerCase().includes(q);
+        if (!match) return false;
       }
       return true;
     });
   });
 
-  // Calendar Grid Days Derived
+  const activeKanbanTasks = $derived(
+    filteredTasks.filter((t: any) => t.status === activeKanbanCol),
+  );
+
   interface CalendarDay {
-    date: Date;
     dateStr: string;
     dayNumber: number;
     isCurrentMonth: boolean;
@@ -206,81 +173,58 @@
     const month = calCurrent.getMonth();
     const firstDayOfMonth = new Date(year, month, 1);
     const lastDayOfMonth = new Date(year, month + 1, 0);
-
-    // Monday=0 ... Sunday=6
     const startDayOfWeek = (firstDayOfMonth.getDay() + 6) % 7;
     const totalDaysInMonth = lastDayOfMonth.getDate();
     const daysInPrevMonth = new Date(year, month, 0).getDate();
-
     const todayStr = new Date().toISOString().split("T")[0];
     const wDayStr = weddingDateStr ? weddingDateStr.split("T")[0] : null;
-
     const days: CalendarDay[] = [];
 
-    // Prev month days
     for (let i = startDayOfWeek - 1; i >= 0; i--) {
-      const dNum = daysInPrevMonth - i;
-      const d = new Date(year, month - 1, dNum);
+      const d = new Date(year, month - 1, daysInPrevMonth - i);
       const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       days.push({
-        date: d,
         dateStr: dStr,
-        dayNumber: dNum,
+        dayNumber: daysInPrevMonth - i,
         isCurrentMonth: false,
         isToday: dStr === todayStr,
         isWeddingDay: dStr === wDayStr,
-        tasks: filteredTasks.filter(
-          (t: any) => t.dueDate && t.dueDate.split("T")[0] === dStr,
-        ),
+        tasks: filteredTasks.filter((t: any) => t.dueDate && t.dueDate.split("T")[0] === dStr),
       });
     }
-
-    // Current month days
     for (let i = 1; i <= totalDaysInMonth; i++) {
-      const d = new Date(year, month, i);
       const dStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(i).padStart(2, "0")}`;
       days.push({
-        date: d,
         dateStr: dStr,
         dayNumber: i,
         isCurrentMonth: true,
         isToday: dStr === todayStr,
         isWeddingDay: dStr === wDayStr,
-        tasks: filteredTasks.filter(
-          (t: any) => t.dueDate && t.dueDate.split("T")[0] === dStr,
-        ),
+        tasks: filteredTasks.filter((t: any) => t.dueDate && t.dueDate.split("T")[0] === dStr),
       });
     }
-
-    // Next month padding to fill weeks (multiple of 7)
     const remaining = (7 - (days.length % 7)) % 7;
     for (let i = 1; i <= remaining; i++) {
       const d = new Date(year, month + 1, i);
       const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       days.push({
-        date: d,
         dateStr: dStr,
         dayNumber: i,
         isCurrentMonth: false,
         isToday: dStr === todayStr,
         isWeddingDay: dStr === wDayStr,
-        tasks: filteredTasks.filter(
-          (t: any) => t.dueDate && t.dueDate.split("T")[0] === dStr,
-        ),
+        tasks: filteredTasks.filter((t: any) => t.dueDate && t.dueDate.split("T")[0] === dStr),
       });
     }
-
     return days;
   });
 
-  // Month Total Tasks in Calendar
-  const currentMonthTasksCount = $derived(
-    calendarDays
-      .filter((d) => d.isCurrentMonth)
-      .reduce((sum, d) => sum + d.tasks.length, 0),
+  const selectedDayTasks = $derived(
+    filteredTasks.filter(
+      (t: any) => t.dueDate && t.dueDate.split("T")[0] === selectedCalendarDateStr,
+    ),
   );
 
-  // Agenda View Tasks sorted by dueDate ascending
   const agendaTasks = $derived.by(() => {
     return [...filteredTasks].sort((a: any, b: any) => {
       if (!a.dueDate) return 1;
@@ -289,46 +233,42 @@
     });
   });
 
-  // ─── Status Update Function ───
   async function updateTaskStatus(taskId: string, newStatus: string) {
-    errorMessage = "";
+    feedbackMsg = "";
     try {
-      const res = await fetch(
-        `/api/weddings/${data.weddingId}/tasks/${taskId}/status`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: newStatus }),
-        },
-      );
-
+      const res = await fetch(`/api/weddings/${data.weddingId}/tasks/${taskId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
       const json = await res.json();
       if (!res.ok) {
-        errorMessage = json.error?.message || "Gagal mengubah status task";
+        feedbackTone = "error";
+        feedbackMsg = json.error?.message || "Gagal mengubah status jadwal.";
         return;
       }
-
       await invalidateAll();
     } catch {
-      errorMessage = "Terjadi kesalahan sistem saat memperbarui status";
+      feedbackTone = "error";
+      feedbackMsg = "Terjadi kesalahan saat memperbarui status.";
     }
   }
 
   async function toggleDone(task: any) {
-    const nextStatus = task.status === "done" ? "todo" : "done";
-    await updateTaskStatus(task.id, nextStatus);
+    await updateTaskStatus(task.id, task.status === "done" ? "todo" : "done");
   }
 
-  // ─── Add Task Form State ───
+  // Add Task Modal
   let showAddModal = $state(false);
   let title = $state("");
   let category = $state("Umum");
   let dueDate = $state("");
   let priority: "high" | "medium" | "low" = $state("medium");
-  let vendorId = $state<string>("");
+  let vendorId = $state("");
   let selectedDeps = $state<string[]>([]);
   let notes = $state("");
   let isSubmitting = $state(false);
+  let addErrorMsg = $state("");
 
   function openAddModal(prefilledDate?: string) {
     title = "";
@@ -338,14 +278,14 @@
     vendorId = "";
     selectedDeps = [];
     notes = "";
+    addErrorMsg = "";
     showAddModal = true;
   }
 
   async function handleCreateTask(e: SubmitEvent) {
     e.preventDefault();
     isSubmitting = true;
-    errorMessage = "";
-
+    addErrorMsg = "";
     try {
       const res = await fetch(`/api/weddings/${data.weddingId}/tasks`, {
         method: "POST",
@@ -360,23 +300,23 @@
           dependencies: selectedDeps,
         }),
       });
-
       const json = await res.json();
       if (!res.ok) {
-        errorMessage = json.error?.message || "Gagal membuat task";
+        addErrorMsg = json.error?.message || "Gagal membuat jadwal.";
         return;
       }
-
       showAddModal = false;
+      feedbackTone = "success";
+      feedbackMsg = "Jadwal baru berhasil ditambahkan.";
       await invalidateAll();
     } catch {
-      errorMessage = "Terjadi kesalahan sistem saat menyimpan task";
+      addErrorMsg = "Terjadi kesalahan koneksi.";
     } finally {
       isSubmitting = false;
     }
   }
 
-  // ─── Edit Task State (User Request #2 & #4) ───
+  // Edit Task Modal
   let showEditModal = $state(false);
   let editId = $state("");
   let editTitle = $state("");
@@ -388,6 +328,7 @@
   let editSelectedDeps = $state<string[]>([]);
   let editNotes = $state("");
   let isEditing = $state(false);
+  let editErrorMsg = $state("");
 
   function openEditModal(task: any) {
     editId = task.id;
@@ -399,6 +340,7 @@
     editVendorId = task.vendorId || "";
     editSelectedDeps = task.dependencies || [];
     editNotes = task.notes || "";
+    editErrorMsg = "";
     showEditModal = true;
   }
 
@@ -406,100 +348,74 @@
     e.preventDefault();
     if (!editId) return;
     isEditing = true;
-    errorMessage = "";
-
+    editErrorMsg = "";
     try {
-      const res = await fetch(
-        `/api/weddings/${data.weddingId}/tasks/${editId}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: editTitle.trim(),
-            category: editCategory.trim() || "Umum",
-            dueDate: editDueDate || null,
-            priority: editPriority,
-            status: editStatus,
-            vendorId: editVendorId || null,
-            notes: editNotes || null,
-            dependencies: editSelectedDeps,
-          }),
-        },
-      );
-
-      const json = await res.json();
-      if (!res.ok) {
-        errorMessage = json.error?.message || "Gagal memperbarui task";
-        return;
-      }
-
-      showEditModal = false;
-      // Also update viewingTask if currently open
-      if (viewingTask && viewingTask.id === editId) {
-        viewingTask = {
-          ...viewingTask,
+      const res = await fetch(`/api/weddings/${data.weddingId}/tasks/${editId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           title: editTitle.trim(),
           category: editCategory.trim() || "Umum",
           dueDate: editDueDate || null,
           priority: editPriority,
           status: editStatus,
           vendorId: editVendorId || null,
-          notes: editNotes,
+          notes: editNotes || null,
           dependencies: editSelectedDeps,
-        };
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        editErrorMsg = json.error?.message || "Gagal memperbarui jadwal.";
+        return;
       }
+      showEditModal = false;
+      feedbackTone = "success";
+      feedbackMsg = "Jadwal berhasil diperbarui.";
       await invalidateAll();
     } catch {
-      errorMessage = "Terjadi kesalahan sistem saat memperbarui task";
+      editErrorMsg = "Terjadi kesalahan koneksi.";
     } finally {
       isEditing = false;
     }
   }
 
-  // ─── Delete Task State (User Request #2) ───
-  let showDeleteModal = $state(false);
-  let deletingTask = $state<any>(null);
-  let isDeleting = $state(false);
+  // Confirm Delete
+  let confirmState = $state<{
+    open: boolean;
+    task: any;
+    loading: boolean;
+  }>({ open: false, task: null, loading: false });
 
   function openDeleteModal(task: any) {
-    deletingTask = task;
-    showDeleteModal = true;
+    confirmState = { open: true, task, loading: false };
   }
 
   async function handleDeleteTask() {
-    if (!deletingTask) return;
-    isDeleting = true;
-    errorMessage = "";
-
+    if (!confirmState.task) return;
+    confirmState.loading = true;
     try {
-      const res = await fetch(
-        `/api/weddings/${data.weddingId}/tasks/${deletingTask.id}`,
-        {
-          method: "DELETE",
-        },
-      );
-
-      const json = await res.json();
-      if (!res.ok) {
-        errorMessage = json.error?.message || "Gagal menghapus task";
-        return;
+      const res = await fetch(`/api/weddings/${data.weddingId}/tasks/${confirmState.task.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        if (viewingTask && viewingTask.id === confirmState.task.id) {
+          showDetailModal = false;
+          viewingTask = null;
+        }
+        confirmState = { open: false, task: null, loading: false };
+        feedbackTone = "success";
+        feedbackMsg = "Jadwal berhasil dihapus.";
+        await invalidateAll();
+      } else {
+        feedbackTone = "error";
+        feedbackMsg = "Gagal menghapus jadwal.";
       }
-
-      showDeleteModal = false;
-      if (viewingTask && viewingTask.id === deletingTask.id) {
-        showDetailModal = false;
-        viewingTask = null;
-      }
-      deletingTask = null;
-      await invalidateAll();
-    } catch {
-      errorMessage = "Terjadi kesalahan sistem saat menghapus task";
     } finally {
-      isDeleting = false;
+      confirmState.loading = false;
     }
   }
 
-  // ─── Detail Modal State ───
   let showDetailModal = $state(false);
   let viewingTask = $state<any>(null);
 
@@ -507,185 +423,111 @@
     viewingTask = task;
     showDetailModal = true;
   }
-
-  function handlePrint() {
-    window.print();
-  }
 </script>
 
 <svelte:head>
-  <title>Timeline & Rundown - Personal Wedding Planner</title>
+  <title>Jadwal & Acara - Perencana Pernikahan</title>
 </svelte:head>
 
 <div class="space-y-6">
-  <!-- Header Bar -->
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-stone-200 shadow-2xs">
-    <div>
-      <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 text-[11px] font-medium mb-1.5">
-        <CalendarCheck class="w-3.5 h-3.5 text-stone-600" />
-        <span>Jadwal & Rundown Acara</span>
-      </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">
-          Timeline & Rundown Pernikahan
-        </h1>
-        {#if weddingDateStr}
-          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300">
-            <Sparkles class="w-3 h-3 text-amber-700" />
-            Hari H: {weddingDateStr}
-          </span>
-        {/if}
-      </div>
-      <p class="text-xs text-stone-500 mt-1">
-        Pantau jadwal persiapan, tenggat waktu vendor, kalender bulanan, dan milestone hitung mundur menuju hari bahagia
-      </p>
-    </div>
-
-    <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
-      <!-- Print Rundown Button -->
+  <PageHeader
+    title="Jadwal & Agenda Acara"
+    description="Atur jadwal rapat vendor, fitting baju, dan susunan waktu persiapan menuju Hari H. (Untuk daftar berkas KUA/RT/RW, buka menu Tugas & Berkas)."
+  >
+    {#snippet actions()}
       <button
-        onclick={handlePrint}
-        class="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium rounded-lg border border-stone-300 shadow-2xs transition-colors cursor-pointer"
-        title="Cetak Jadwal / Rundown (Print)"
+        type="button"
+        onclick={() => window.print()}
+        class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-white hover:bg-stone-50 text-stone-800 text-sm font-semibold rounded-xl border border-stone-300 print:hidden"
       >
-        <Printer class="w-3.5 h-3.5 text-stone-600" />
-        <span class="hidden md:inline">Cetak</span>
+        <Printer class="w-4 h-4" aria-hidden="true" />
+        <span>Cetak</span>
       </button>
 
-      <!-- View Switcher Tabs -->
-      <div class="inline-flex p-1 bg-stone-100 rounded-lg border border-stone-200">
-        <button
-          onclick={() => (activeView = "calendar")}
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer {activeView === 'calendar'
-            ? 'bg-white text-stone-900 shadow-2xs font-semibold'
-            : 'text-stone-600 hover:text-stone-900'}"
-        >
-          <CalendarDays class="w-3.5 h-3.5" />
-          <span>Kalender</span>
-        </button>
-        <button
-          onclick={() => (activeView = "kanban")}
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer {activeView === 'kanban'
-            ? 'bg-white text-stone-900 shadow-2xs font-semibold'
-            : 'text-stone-600 hover:text-stone-900'}"
-        >
-          <Kanban class="w-3.5 h-3.5" />
-          <span>Kanban</span>
-        </button>
-        <button
-          onclick={() => (activeView = "agenda")}
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer {activeView === 'agenda'
-            ? 'bg-white text-stone-900 shadow-2xs font-semibold'
-            : 'text-stone-600 hover:text-stone-900'}"
-        >
-          <List class="w-3.5 h-3.5" />
-          <span>Agenda</span>
-        </button>
-      </div>
-
-      <!-- Add Task Button -->
       <button
+        type="button"
         onclick={() => openAddModal()}
-        class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-xs font-semibold text-white rounded-lg shadow-2xs transition-colors cursor-pointer shrink-0"
+        class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-stone-900 hover:bg-stone-800 text-sm font-semibold text-white rounded-xl print:hidden"
       >
-        <Plus class="w-3.5 h-3.5" />
-        <span>Tambah Task</span>
+        <Plus class="w-4 h-4" aria-hidden="true" />
+        <span>Tambah Jadwal</span>
       </button>
-    </div>
-  </div>
+    {/snippet}
+  </PageHeader>
 
-  <!-- Error Alert -->
-  {#if errorMessage}
-    <div class="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg flex justify-between items-center">
-      <div class="flex items-center gap-2">
-        <AlertCircle class="w-4 h-4 shrink-0 text-rose-600" />
-        <span>{errorMessage}</span>
-      </div>
-      <button
-        onclick={() => (errorMessage = "")}
-        class="text-rose-500 hover:text-rose-800 font-bold text-sm cursor-pointer"
-      >
-        &times;
-      </button>
-    </div>
-  {/if}
+  <ToastBanner message={feedbackMsg} tone={feedbackTone} ondismiss={() => (feedbackMsg = "")} />
 
-  <!-- Progress Overview & Overdue Highlight Bar (Permintaan #3: Informatif) -->
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-3.5 rounded-xl border border-stone-200 shadow-2xs">
-    <div class="space-y-1">
-      <div class="flex justify-between items-center text-xs">
-        <span class="text-stone-500 font-medium">Progres Checklist</span>
-        <span class="font-bold text-stone-900">{progressPercent}%</span>
-      </div>
-      <div class="w-full bg-stone-100 rounded-full h-2 overflow-hidden">
-        <div
-          class="bg-emerald-600 h-2 rounded-full transition-all duration-500"
-          style="width: {progressPercent}%"
-        ></div>
-      </div>
-      <p class="text-[10px] text-stone-400">
-        {doneTasksCount} dari {totalTasksCount} tugas selesai
-      </p>
-    </div>
-
-    <div class="flex items-center gap-3 px-3 border-l border-stone-100">
-      <div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-700">
-        <Clock class="w-4 h-4" />
-      </div>
+  <!-- Ringkasan Progres + Pilihan Tampilan -->
+  <div class="bg-[#fefefe] rounded-2xl border border-stone-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="flex flex-wrap items-center gap-4 text-sm">
       <div>
-        <p class="text-[11px] text-stone-500">In Progress</p>
-        <p class="text-base font-bold text-stone-900">{inProgressTasksCount} <span class="text-xs font-normal text-stone-400">tugas</span></p>
+        <span class="text-stone-600">Selesai:</span>
+        <strong class="text-emerald-800 ml-1">{doneTasksCount} dari {totalTasksCount} ({progressPercent}%)</strong>
       </div>
-    </div>
-
-    <div class="flex items-center gap-3 px-3 border-l border-stone-100">
-      <div class="p-2 rounded-lg {overdueTasksCount > 0 ? 'bg-rose-50 border border-rose-200 text-rose-700' : 'bg-stone-50 border border-stone-200 text-stone-500'}">
-        <AlertTriangle class="w-4 h-4" />
-      </div>
-      <div>
-        <p class="text-[11px] text-stone-500">Tenggat Terlewat</p>
-        <p class="text-base font-bold {overdueTasksCount > 0 ? 'text-rose-600' : 'text-stone-900'}">
-          {overdueTasksCount} <span class="text-xs font-normal text-stone-400">tugas</span>
-        </p>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-3 px-3 border-l border-stone-100">
-      <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">
-        <CheckCircle2 class="w-4 h-4" />
-      </div>
-      <div>
-        <p class="text-[11px] text-stone-500">Selesai</p>
-        <p class="text-base font-bold text-emerald-700">{doneTasksCount} <span class="text-xs font-normal text-stone-400">tugas</span></p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Search & Filter Controls -->
-  <div class="flex flex-wrap items-center gap-2.5 bg-stone-50 p-2.5 rounded-xl border border-stone-200 text-xs">
-    <!-- Search Box -->
-    <div class="relative flex-1 min-w-[200px]">
-      <Search class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-      <input
-        type="text"
-        bind:value={searchQuery}
-        placeholder="Cari tugas, kategori, catatan..."
-        class="w-full pl-8 pr-3 py-1.5 text-xs bg-white rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-stone-800"
-      />
-      {#if searchQuery}
-        <button
-          onclick={() => (searchQuery = "")}
-          class="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
-        >
-          <X class="w-3 h-3" />
-        </button>
+      {#if overdueTasksCount > 0}
+        <span class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold">
+          {overdueTasksCount} lewat tenggat
+        </span>
       {/if}
     </div>
 
-    <!-- Category Filter -->
+    <div role="tablist" aria-label="Mode tampilan jadwal" class="grid grid-cols-3 gap-1.5 bg-stone-100 p-1 rounded-xl border border-stone-200 w-full md:w-auto">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeView === "agenda"}
+        onclick={() => (activeView = "agenda")}
+        class="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors {activeView === 'agenda'
+          ? 'bg-white text-stone-900 shadow-xs'
+          : 'text-stone-700'}"
+      >
+        <List class="w-4 h-4" aria-hidden="true" />
+        <span>Daftar</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeView === "calendar"}
+        onclick={() => (activeView = "calendar")}
+        class="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors {activeView === 'calendar'
+          ? 'bg-white text-stone-900 shadow-xs'
+          : 'text-stone-700'}"
+      >
+        <CalendarDays class="w-4 h-4" aria-hidden="true" />
+        <span>Kalender</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeView === "kanban"}
+        onclick={() => (activeView = "kanban")}
+        class="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors {activeView === 'kanban'
+          ? 'bg-white text-stone-900 shadow-xs'
+          : 'text-stone-700'}"
+      >
+        <Kanban class="w-4 h-4" aria-hidden="true" />
+        <span>Status</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Pencarian & Filter -->
+  <div class="bg-[#fefefe] p-3.5 rounded-2xl border border-stone-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 print:hidden">
+    <div class="relative">
+      <Search class="w-4 h-4 absolute left-3.5 top-3.5 text-stone-500 pointer-events-none" aria-hidden="true" />
+      <input
+        type="text"
+        bind:value={searchQuery}
+        aria-label="Cari jadwal"
+        placeholder="Cari agenda atau kategori..."
+        class="w-full min-h-[44px] pl-10 pr-3 py-2 text-base sm:text-sm bg-white rounded-xl border border-stone-300 text-stone-900"
+      />
+    </div>
+
     <select
       bind:value={categoryFilter}
-      class="px-2.5 py-1.5 bg-white rounded-lg border border-stone-300 text-stone-700 focus:outline-none"
+      aria-label="Filter kategori jadwal"
+      class="min-h-[44px] px-3 py-2 text-base sm:text-sm bg-white rounded-xl border border-stone-300 text-stone-900"
     >
       <option value="all">Semua Kategori</option>
       {#each availableCategories.filter((c) => c !== "all") as cat}
@@ -693,370 +535,461 @@
       {/each}
     </select>
 
-    <!-- Priority Filter -->
-    <select
-      bind:value={priorityFilter}
-      class="px-2.5 py-1.5 bg-white rounded-lg border border-stone-300 text-stone-700 focus:outline-none"
-    >
-      <option value="all">Semua Prioritas</option>
-      <option value="high">Prioritas Tinggi</option>
-      <option value="medium">Prioritas Sedang</option>
-      <option value="low">Prioritas Rendah</option>
-    </select>
-
-    <!-- Status Filter -->
     <select
       bind:value={statusFilter}
-      class="px-2.5 py-1.5 bg-white rounded-lg border border-stone-300 text-stone-700 focus:outline-none"
+      aria-label="Filter status jadwal"
+      class="min-h-[44px] px-3 py-2 text-base sm:text-sm bg-white rounded-xl border border-stone-300 text-stone-900"
     >
       <option value="all">Semua Status</option>
-      <option value="todo">To Do</option>
-      <option value="in_progress">In Progress</option>
-      <option value="blocked">Blocked</option>
-      <option value="done">Done</option>
-      <option value="overdue">Terlewat (Overdue)</option>
+      <option value="todo">Belum Mulai</option>
+      <option value="in_progress">Dikerjakan</option>
+      <option value="blocked">Tertunda</option>
+      <option value="done">Selesai</option>
+      <option value="overdue">Lewat Tenggat</option>
     </select>
 
-    {#if milestoneFilter !== "all" || categoryFilter !== "all" || priorityFilter !== "all" || statusFilter !== "all" || searchQuery}
-      <button
-        onclick={() => {
-          milestoneFilter = "all";
-          categoryFilter = "all";
-          priorityFilter = "all";
-          statusFilter = "all";
-          searchQuery = "";
-        }}
-        class="px-2 py-1.5 text-stone-500 hover:text-stone-900 font-medium cursor-pointer"
-      >
-        Reset Filter
-      </button>
-    {/if}
+    <select
+      bind:value={milestoneFilter}
+      aria-label="Filter waktu hitung mundur"
+      class="min-h-[44px] px-3 py-2 text-base sm:text-sm bg-white rounded-xl border border-stone-300 text-stone-900"
+    >
+      <option value="all">Semua Rentang Waktu</option>
+      {#each milestones as ms}
+        <option value={ms}>{ms}</option>
+      {/each}
+    </select>
   </div>
 
-  <!-- Milestone Filter Pills (Kanban & Agenda) -->
-  {#if activeView !== "calendar"}
-    <div class="flex space-x-1.5 overflow-x-auto pb-1 scrollbar-none">
-      <button
-        onclick={() => (milestoneFilter = "all")}
-        class="px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer {milestoneFilter ===
-        'all'
-          ? 'bg-stone-900 text-white font-semibold shadow-2xs'
-          : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-50'}"
-      >
-        Semua Milestone ({data.tasks.length})
-      </button>
-      {#each milestones as ms}
-        {@const count = data.tasks.filter((t: any) => t.milestoneLabel === ms).length}
-        <button
-          onclick={() => (milestoneFilter = ms)}
-          class="px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer {milestoneFilter ===
-          ms
-            ? 'bg-stone-900 text-white font-semibold shadow-2xs'
-            : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-50'}"
-        >
-          {ms} ({count})
-        </button>
-      {/each}
-    </div>
-  {/if}
+  <!-- VIEW 1: DAFTAR AGENDA -->
+  {#if activeView === "agenda"}
+    <section class="bg-[#fefefe] rounded-2xl border border-stone-200 overflow-hidden">
+      {#if agendaTasks.length === 0}
+        <StateView
+          variant="empty"
+          title="Belum ada jadwal yang cocok"
+          description="Tambahkan jadwal persiapan pertama Anda atau ubah filter pencarian di atas."
+          actionLabel="Tambah Jadwal Baru"
+          onaction={() => openAddModal()}
+        />
+      {:else}
+        <div class="divide-y divide-stone-100">
+          {#each agendaTasks as task}
+            {@const diffInfo = getDeadlineDiffText(task.dueDate)}
+            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start gap-3 flex-1 min-w-0">
+                <button
+                  type="button"
+                  onclick={() => toggleDone(task)}
+                  aria-label={task.status === "done" ? `Tandai ${task.title} belum selesai` : `Tandai ${task.title} selesai`}
+                  class="min-h-[40px] min-w-[40px] -ml-1.5 rounded-xl flex items-center justify-center shrink-0 hover:bg-stone-100"
+                >
+                  <span
+                    class="w-6 h-6 rounded-md border-2 flex items-center justify-center {task.status === 'done'
+                      ? 'bg-emerald-700 border-emerald-700 text-white'
+                      : 'border-stone-400 bg-white'}"
+                  >
+                    {#if task.status === "done"}
+                      <Check class="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+                    {/if}
+                  </span>
+                </button>
 
-  <!-- ═══════════════════════════════════════════════════════════════════════ -->
-  <!-- VIEW 1: MONTHLY CALENDAR (Permintaan #1)                               -->
-  <!-- ═══════════════════════════════════════════════════════════════════════ -->
-  {#if activeView === "calendar"}
-    <div class="bg-white rounded-xl border border-stone-200 shadow-2xs overflow-hidden">
-      <!-- Calendar Navigation Bar -->
-      <div class="p-4 border-b border-stone-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-stone-50/60">
-        <div class="flex items-center gap-3">
-          <div class="flex items-center gap-1">
-            <button
-              onclick={prevMonth}
-              class="p-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 transition-colors cursor-pointer"
-              title="Bulan Sebelumnya"
-            >
-              <ChevronLeft class="w-4 h-4" />
-            </button>
-            <button
-              onclick={nextMonth}
-              class="p-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 transition-colors cursor-pointer"
-              title="Bulan Berikutnya"
-            >
-              <ChevronRight class="w-4 h-4" />
-            </button>
-          </div>
+                <div class="space-y-1 min-w-0">
+                  <button
+                    type="button"
+                    onclick={() => openDetailModal(task)}
+                    class="text-left text-base font-bold text-stone-900 hover:text-[#735d33] {task.status === 'done'
+                      ? 'line-through text-stone-500'
+                      : ''}"
+                  >
+                    {task.title}
+                  </button>
 
-          <h2 class="text-base font-bold text-stone-900">
-            {MONTH_NAMES_ID[calCurrent.getMonth()]} {calCurrent.getFullYear()}
-          </h2>
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-stone-600">
+                    <span class="px-2 py-0.5 rounded-md bg-stone-100 border border-stone-200 font-medium text-stone-800">
+                      {task.category || "Umum"}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md border {task.status === 'done' ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : task.status === 'in_progress' ? 'bg-amber-50 text-amber-900 border-amber-200' : task.status === 'blocked' ? 'bg-rose-50 text-rose-900 border-rose-200' : 'bg-stone-50 text-stone-700 border-stone-200'}">
+                      {statusLabels[task.status] || task.status}
+                    </span>
+                    {#if task.dueDate}
+                      <span>Tanggal: {task.dueDate.split("T")[0]}</span>
+                    {/if}
+                    {#if diffInfo && task.status !== "done"}
+                      <span class="font-semibold {diffInfo.isPast ? 'text-rose-800' : 'text-[#735d33]'}">
+                        ({diffInfo.text})
+                      </span>
+                    {/if}
+                  </div>
+                </div>
+              </div>
 
-          <span class="text-xs px-2 py-0.5 rounded-md bg-stone-200/70 text-stone-700 font-medium">
-            {currentMonthTasksCount} Jadwal
-          </span>
+              <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+                <button
+                  type="button"
+                  onclick={() => openDetailModal(task)}
+                  aria-label="Lihat detail {task.title}"
+                  class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                >
+                  <Eye class="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onclick={() => openEditModal(task)}
+                  aria-label="Ubah {task.title}"
+                  class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                >
+                  <Pencil class="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onclick={() => openDeleteModal(task)}
+                  aria-label="Hapus {task.title}"
+                  class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-stone-200 bg-white text-rose-700 hover:bg-rose-50"
+                >
+                  <Trash2 class="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          {/each}
         </div>
+      {/if}
+    </section>
 
+  <!-- VIEW 2: KALENDER BULANAN -->
+  {:else if activeView === "calendar"}
+    <section class="bg-[#fefefe] rounded-2xl border border-stone-200 overflow-hidden">
+      <div class="p-4 border-b border-stone-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-stone-50">
         <div class="flex items-center gap-2">
           <button
+            type="button"
+            onclick={prevMonth}
+            aria-label="Bulan sebelumnya"
+            class="min-h-[44px] min-w-[44px] rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 inline-flex items-center justify-center"
+          >
+            <ChevronLeft class="w-5 h-5" aria-hidden="true" />
+          </button>
+          <h2 class="text-base sm:text-lg font-bold text-stone-900 min-w-[140px] text-center">
+            {MONTH_NAMES_ID[calCurrent.getMonth()]} {calCurrent.getFullYear()}
+          </h2>
+          <button
+            type="button"
+            onclick={nextMonth}
+            aria-label="Bulan berikutnya"
+            class="min-h-[44px] min-w-[44px] rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-800 inline-flex items-center justify-center"
+          >
+            <ChevronRight class="w-5 h-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
             onclick={goToToday}
-            class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 transition-colors cursor-pointer"
+            class="min-h-[40px] flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-800"
           >
             Hari Ini
           </button>
           {#if weddingDateObj}
             <button
+              type="button"
               onclick={goToWeddingMonth}
-              class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition-colors cursor-pointer inline-flex items-center gap-1"
+              class="min-h-[40px] flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-stone-900 inline-flex items-center justify-center gap-1.5"
             >
-              <Sparkles class="w-3.5 h-3.5 text-amber-600" />
+              <Heart class="w-3.5 h-3.5 text-[#735d33]" aria-hidden="true" />
               <span>Bulan Hari H</span>
             </button>
           {/if}
         </div>
       </div>
 
-      <!-- Days of Week Header -->
-      <div class="grid grid-cols-7 border-b border-stone-200 bg-stone-100/70 text-center text-xs font-bold text-stone-600 py-2">
+      <div class="grid grid-cols-7 border-b border-stone-200 bg-stone-100 text-center text-xs font-bold text-stone-700 py-2">
         {#each DAY_NAMES_ID as dName}
           <div>{dName}</div>
         {/each}
       </div>
 
-      <!-- Calendar 7-Column Grid -->
-      <div class="grid grid-cols-7 auto-rows-fr divide-x divide-y divide-stone-200 bg-stone-100/30">
+      <!-- Mobile Compact Calendar Grid (< md) -->
+      <div class="md:hidden">
+        <div class="grid grid-cols-7 divide-x divide-y divide-stone-200">
+          {#each calendarDays as day}
+            {@const isSelected = selectedCalendarDateStr === day.dateStr}
+            <button
+              type="button"
+              onclick={() => (selectedCalendarDateStr = day.dateStr)}
+              aria-label="Tanggal {day.dayNumber}, {day.tasks.length} jadwal"
+              class="min-h-[52px] p-1 flex flex-col items-center justify-between transition-colors {isSelected
+                ? 'bg-stone-900 text-white'
+                : day.isWeddingDay
+                  ? 'bg-amber-100 text-stone-900'
+                  : day.isCurrentMonth
+                    ? 'bg-white text-stone-900'
+                    : 'bg-stone-50 text-stone-500'}"
+            >
+              <span class="text-xs font-bold {day.isToday && !isSelected ? 'underline decoration-2' : ''}">
+                {day.dayNumber}
+              </span>
+              {#if day.tasks.length > 0}
+                <span class="inline-flex items-center gap-0.5">
+                  <span class="w-1.5 h-1.5 rounded-full {isSelected ? 'bg-[#bca061]' : 'bg-[#735d33]'}"></span>
+                  {#if day.tasks.length > 1}
+                    <span class="text-[10px] font-bold">{day.tasks.length}</span>
+                  {/if}
+                </span>
+              {/if}
+            </button>
+          {/each}
+        </div>
+
+        <!-- Daftar Jadwal Tanggal Terpilih di Mobile -->
+        <div class="p-4 border-t border-stone-200 bg-stone-50 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-stone-900">
+              Jadwal Tanggal {selectedCalendarDateStr}
+            </h3>
+            <button
+              type="button"
+              onclick={() => openAddModal(selectedCalendarDateStr)}
+              class="min-h-[40px] inline-flex items-center gap-1 px-3 py-1.5 bg-stone-900 text-white rounded-xl text-xs font-semibold"
+            >
+              <Plus class="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Tambah</span>
+            </button>
+          </div>
+
+          {#if selectedDayTasks.length === 0}
+            <p class="text-xs text-stone-600">Tidak ada jadwal di tanggal ini.</p>
+          {:else}
+            <div class="space-y-2">
+              {#each selectedDayTasks as t}
+                <button
+                  type="button"
+                  onclick={() => openDetailModal(t)}
+                  class="w-full text-left p-3 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2"
+                >
+                  <span class="text-sm font-semibold text-stone-900 {t.status === 'done' ? 'line-through text-stone-500' : ''}">
+                    {t.title}
+                  </span>
+                  <span class="text-xs text-stone-600 shrink-0">{statusLabels[t.status] || t.status}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      </div>
+
+      <!-- Desktop Full Calendar Grid (md+) -->
+      <div class="hidden md:grid grid-cols-7 auto-rows-fr divide-x divide-y divide-stone-200">
         {#each calendarDays as day}
           <div
-            class="min-h-[110px] p-1.5 flex flex-col justify-between transition-colors group relative {day.isCurrentMonth
+            class="min-h-[110px] p-2 flex flex-col justify-between {day.isCurrentMonth
               ? day.isWeddingDay
-                ? 'bg-amber-50/60 ring-1 ring-inset ring-amber-300'
-                : 'bg-white hover:bg-stone-50/80'
-              : 'bg-stone-50/40 text-stone-400'}"
+                ? 'bg-amber-50 ring-1 ring-inset ring-amber-300'
+                : 'bg-white'
+              : 'bg-stone-50 text-stone-500'}"
           >
-            <!-- Day Top Bar -->
             <div class="flex justify-between items-start">
               <span
-                class="text-xs font-semibold inline-flex items-center justify-center w-6 h-6 rounded-full {day.isToday
-                  ? 'bg-stone-900 text-white font-bold shadow-2xs'
+                class="text-xs font-bold inline-flex items-center justify-center w-6 h-6 rounded-full {day.isToday
+                  ? 'bg-stone-900 text-white'
                   : day.isWeddingDay
-                    ? 'bg-amber-500 text-white font-bold shadow-2xs'
-                    : day.isCurrentMonth
-                      ? 'text-stone-800'
-                      : 'text-stone-400'}"
+                    ? 'bg-[#735d33] text-white'
+                    : ''}"
               >
                 {day.dayNumber}
               </span>
 
-              {#if day.isWeddingDay}
-                <span class="text-[9px] font-bold text-amber-800 bg-amber-100 px-1 rounded border border-amber-300">
-                  Hari H
-                </span>
-              {/if}
-
-              <!-- Add button for this specific day -->
               <button
+                type="button"
                 onclick={() => openAddModal(day.dateStr)}
-                class="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-stone-200 text-stone-600 transition-opacity cursor-pointer"
-                title="Tambah task di tanggal {day.dateStr}"
+                aria-label="Tambah jadwal tanggal {day.dateStr}"
+                class="min-h-[28px] min-w-[28px] rounded-lg hover:bg-stone-200 text-stone-600 inline-flex items-center justify-center"
               >
-                <Plus class="w-3.5 h-3.5" />
+                <Plus class="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
 
-            <!-- Task Chips in this Day -->
-            <div class="space-y-1 my-1 flex-1 overflow-y-auto max-h-[85px] scrollbar-none">
+            <div class="space-y-1 my-1 max-h-[80px] overflow-y-auto">
               {#each day.tasks as task}
-                {@const isOverdue = isTaskOverdue(task)}
-                <div
+                <button
+                  type="button"
                   onclick={() => openDetailModal(task)}
-                  onkeydown={(e) => e.key === "Enter" && openDetailModal(task)}
-                  role="button"
-                  tabindex="0"
-                  class="w-full text-left p-1 rounded text-[10px] leading-tight font-medium border truncate transition-all cursor-pointer shadow-2xs flex items-center justify-between gap-1 {task.status ===
-                  'done'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 line-through opacity-75'
-                    : isOverdue
-                      ? 'bg-rose-50 text-rose-800 border-rose-300 font-semibold'
-                      : task.status === 'in_progress'
-                        ? 'bg-amber-50 text-amber-900 border-amber-200'
-                        : task.status === 'blocked'
-                          ? 'bg-rose-50 text-rose-800 border-rose-200'
-                          : 'bg-stone-100 text-stone-800 border-stone-200 hover:bg-stone-200'}"
-                  title="{task.title} ({task.status}) - Klik untuk melihat detail & edit"
+                  class="w-full text-left px-2 py-1 rounded text-xs font-medium border truncate block {task.status === 'done'
+                    ? 'bg-emerald-50 text-emerald-900 border-emerald-200 line-through'
+                    : isTaskOverdue(task)
+                      ? 'bg-rose-50 text-rose-900 border-rose-300'
+                      : 'bg-stone-100 text-stone-900 border-stone-200 hover:bg-stone-200'}"
                 >
-                  <span class="truncate flex items-center gap-1">
-                    {#if task.priority === "high"}
-                      <span class="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0"></span>
-                    {/if}
-                    {task.title}
-                  </span>
-                  {#if task.status === "done"}
-                    <Check class="w-2.5 h-2.5 text-emerald-600 shrink-0" />
-                  {/if}
-                </div>
+                  {task.title}
+                </button>
               {/each}
-            </div>
-
-            <div class="text-[9px] text-stone-400 text-right">
-              {#if day.tasks.length > 0}
-                {day.tasks.length} task
-              {/if}
             </div>
           </div>
         {/each}
       </div>
+    </section>
+
+  <!-- VIEW 3: PAPAN STATUS (KANBAN) -->
+  {:else}
+    <!-- Mobile Status Tabs (< md) -->
+    <div class="md:hidden space-y-4">
+      <div class="grid grid-cols-2 gap-2">
+        {#each columns as col}
+          {@const count = filteredTasks.filter((t: any) => t.status === col.id).length}
+          <button
+            type="button"
+            onclick={() => (activeKanbanCol = col.id)}
+            class="min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-between {activeKanbanCol === col.id
+              ? 'bg-stone-900 text-white border-stone-900'
+              : 'bg-white text-stone-800 border-stone-300'}"
+          >
+            <span>{col.name}</span>
+            <span class="px-1.5 py-0.5 rounded bg-black/10">{count}</span>
+          </button>
+        {/each}
+      </div>
+
+      {#if activeKanbanTasks.length === 0}
+        <StateView
+          variant="empty"
+          title="Belum ada jadwal di status ini"
+          description="Pilih status lain atau tambahkan jadwal baru."
+        />
+      {:else}
+        <div class="space-y-3">
+          {#each activeKanbanTasks as task}
+            <article class="bg-[#fefefe] rounded-2xl p-4 border border-stone-200 space-y-3">
+              <div class="flex justify-between items-start gap-2">
+                <button
+                  type="button"
+                  onclick={() => openDetailModal(task)}
+                  class="text-left font-bold text-base text-stone-900"
+                >
+                  {task.title}
+                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onclick={() => openEditModal(task)}
+                    aria-label="Ubah {task.title}"
+                    class="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-stone-200 text-stone-700"
+                  >
+                    <Pencil class="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onclick={() => openDeleteModal(task)}
+                    aria-label="Hapus {task.title}"
+                    class="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-stone-200 text-rose-700"
+                  >
+                    <Trash2 class="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div class="text-xs text-stone-600">
+                {task.category || "Umum"}{task.dueDate ? ` • ${task.dueDate.split("T")[0]}` : ""}
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                {#each columns.filter((c) => c.id !== task.status) as targetCol}
+                  <button
+                    type="button"
+                    onclick={() => updateTaskStatus(task.id, targetCol.id)}
+                    class="min-h-[40px] px-3 py-1.5 rounded-xl border border-stone-300 bg-stone-50 hover:bg-stone-100 text-xs font-semibold text-stone-900"
+                  >
+                    Pindah: {targetCol.name}
+                  </button>
+                {/each}
+              </div>
+            </article>
+          {/each}
+        </div>
+      {/if}
     </div>
 
-  <!-- ═══════════════════════════════════════════════════════════════════════ -->
-  <!-- VIEW 2: KANBAN BOARD                                                   -->
-  <!-- ═══════════════════════════════════════════════════════════════════════ -->
-  {:else if activeView === "kanban"}
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- Desktop Kanban Board (md+) -->
+    <div class="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-4">
       {#each columns as col}
         {@const colTasks = filteredTasks.filter((t: any) => t.status === col.id)}
-        <div class="bg-stone-100/60 rounded-xl border border-stone-200 p-3.5 flex flex-col min-h-[500px]">
+        <div class="bg-stone-100 rounded-2xl border border-stone-200 p-3.5 flex flex-col min-h-[440px]">
           <div class="flex justify-between items-center pb-2.5 mb-3 border-b border-stone-200">
-            <span class="text-xs font-semibold px-2 py-0.5 rounded border {col.color}">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-lg border {col.badge}">
               {col.name}
             </span>
-            <span class="text-xs font-medium text-stone-500 tabular-nums">
-              {colTasks.length}
-            </span>
+            <span class="text-xs font-semibold text-stone-700">{colTasks.length}</span>
           </div>
 
-          <div class="space-y-2.5 flex-1 overflow-y-auto">
+          <div class="space-y-2.5 flex-1">
             {#if colTasks.length === 0}
-              <div class="h-28 flex items-center justify-center text-xs text-stone-400 italic">
-                Tidak ada task
-              </div>
+              <div class="py-10 text-center text-xs text-stone-600">Kosong</div>
             {:else}
               {#each colTasks as task}
-                {@const isOverdue = isTaskOverdue(task)}
                 {@const diffInfo = getDeadlineDiffText(task.dueDate)}
-                <div class="bg-white rounded-lg p-3.5 border border-stone-200 shadow-2xs hover:border-stone-300 transition-all space-y-2 relative group">
-                  <!-- Top Row: Title & Actions -->
+                <div class="bg-[#fefefe] rounded-xl p-3.5 border border-stone-200 space-y-2.5">
                   <div class="flex justify-between items-start gap-2">
-                    <div class="flex items-start gap-1.5 flex-1">
-                      <!-- 1-Click Complete Toggle -->
-                      <button
-                        type="button"
-                        onclick={() => toggleDone(task)}
-                        class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer shrink-0 {task.status ===
-                        'done'
-                          ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'border-stone-300 hover:border-stone-500 bg-white'}"
-                        title={task.status === "done" ? "Tandai belum selesai" : "Tandai selesai"}
-                      >
-                        {#if task.status === "done"}
-                          <Check class="w-3 h-3 stroke-[3]" />
-                        {/if}
-                      </button>
-
-                      <button
-                        type="button"
-                        onclick={() => openDetailModal(task)}
-                        class="text-left font-medium text-xs text-stone-900 leading-snug hover:text-stone-600 cursor-pointer {task.status ===
-                        'done'
-                          ? 'line-through text-stone-400'
-                          : ''}"
-                      >
-                        {task.title}
-                      </button>
-                    </div>
-
-                    <!-- Action Buttons: Edit & Delete (Permintaan #2) -->
-                    <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button
+                      type="button"
+                      onclick={() => openDetailModal(task)}
+                      class="text-left font-bold text-sm text-stone-900 hover:text-[#735d33] {task.status === 'done' ? 'line-through text-stone-500' : ''}"
+                    >
+                      {task.title}
+                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         onclick={() => openEditModal(task)}
-                        class="p-1 rounded hover:bg-stone-100 text-stone-500 hover:text-stone-800 transition-colors cursor-pointer"
-                        title="Edit Task"
+                        aria-label="Ubah {task.title}"
+                        class="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-lg text-stone-600 hover:bg-stone-100"
                       >
-                        <Pencil class="w-3 h-3" />
+                        <Pencil class="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         onclick={() => openDeleteModal(task)}
-                        class="p-1 rounded hover:bg-rose-50 text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
-                        title="Hapus Task"
+                        aria-label="Hapus {task.title}"
+                        class="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-lg text-rose-700 hover:bg-rose-50"
                       >
-                        <Trash2 class="w-3 h-3" />
+                        <Trash2 class="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
 
-                  <!-- Category & Milestone Badges -->
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    {#if task.milestoneLabel}
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 bg-stone-100 text-stone-700 rounded border border-stone-200">
-                        {task.milestoneLabel}
-                      </span>
-                    {/if}
-                    <span class="text-[9px] px-1.5 py-0.5 bg-stone-50 text-stone-600 rounded border border-stone-200">
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="px-2 py-0.5 bg-stone-100 text-stone-700 rounded border border-stone-200">
                       {task.category || "Umum"}
                     </span>
-                    {#if task.priority === "high"}
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 bg-rose-50 text-rose-700 rounded border border-rose-200">
-                        Tinggi
-                      </span>
-                    {/if}
-                  </div>
-
-                  <!-- WYSIWYG Notes Preview if available -->
-                  {#if task.notes}
-                    <div class="text-[11px] text-stone-500 line-clamp-2 prose-vendor bg-stone-50/60 p-1.5 rounded border border-stone-100">
-                      {@html task.notes}
-                    </div>
-                  {/if}
-
-                  <!-- Due Date & Relative Countdown Info -->
-                  <div class="flex items-center justify-between text-[10px] text-stone-400 pt-1 border-t border-stone-100">
-                    <span class="flex items-center gap-1">
-                      <Clock class="w-3 h-3 text-stone-400 shrink-0" />
-                      <span>{task.dueDate ? task.dueDate.split("T")[0] : "-"}</span>
-                    </span>
-
                     {#if diffInfo && task.status !== "done"}
-                      <span class="font-semibold px-1 rounded {diffInfo.isPast ? 'text-rose-700 bg-rose-50 border border-rose-200' : 'text-amber-800 bg-amber-50'}">
+                      <span class="font-semibold px-2 py-0.5 rounded {diffInfo.isPast ? 'text-rose-900 bg-rose-50 border border-rose-200' : 'text-amber-900 bg-amber-50 border border-amber-200'}">
                         {diffInfo.text}
                       </span>
                     {/if}
                   </div>
 
-                  <!-- Dependency Lock Alert -->
                   {#if task.dependencies && task.dependencies.length > 0}
-                    <div class="text-[10px] text-rose-700 bg-rose-50/70 border border-rose-200 px-2 py-1 rounded flex items-center gap-1.5">
-                      <Lock class="w-3 h-3 shrink-0" />
-                      <span>Menunggu {task.dependencies.length} task sebelumnya</span>
+                    <div class="text-xs text-rose-900 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                      <Lock class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Menunggu {task.dependencies.length} tugas sebelumnya</span>
                     </div>
                   {/if}
 
-                  <!-- Fast Status Switch Buttons -->
-                  <div class="pt-1.5 flex justify-between gap-1 text-[10px]">
-                    {#if task.status !== "todo"}
-                      <button
-                        type="button"
-                        onclick={() => updateTaskStatus(task.id, "todo")}
-                        class="flex-1 py-1 rounded bg-stone-100 text-stone-600 hover:bg-stone-200 transition-colors inline-flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <ArrowLeft class="w-2.5 h-2.5" />
-                        <span>To Do</span>
-                      </button>
-                    {/if}
+                  <div class="flex flex-wrap gap-1.5 pt-1 border-t border-stone-100">
                     {#if task.status !== "in_progress"}
                       <button
                         type="button"
                         onclick={() => updateTaskStatus(task.id, "in_progress")}
-                        class="flex-1 py-1 rounded bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition-colors cursor-pointer"
+                        class="flex-1 min-h-[36px] px-2 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold"
                       >
-                        Progress
+                        Kerjakan
                       </button>
                     {/if}
                     {#if task.status !== "done"}
                       <button
                         type="button"
                         onclick={() => updateTaskStatus(task.id, "done")}
-                        class="flex-1 py-1 rounded bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 font-semibold transition-colors inline-flex items-center justify-center gap-1 cursor-pointer"
+                        class="flex-1 min-h-[36px] px-2 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-semibold"
                       >
-                        <Check class="w-3 h-3" />
-                        <span>Done</span>
+                        Selesai
                       </button>
                     {/if}
                   </div>
@@ -1067,614 +1000,333 @@
         </div>
       {/each}
     </div>
-
-  <!-- ═══════════════════════════════════════════════════════════════════════ -->
-  <!-- VIEW 3: AGENDA / CHRONOLOGICAL LIST                                   -->
-  <!-- ═══════════════════════════════════════════════════════════════════════ -->
-  {:else if activeView === "agenda"}
-    <div class="bg-white rounded-xl border border-stone-200 shadow-2xs overflow-hidden">
-      <div class="p-4 border-b border-stone-200 flex justify-between items-center bg-stone-50/50">
-        <div>
-          <h2 class="text-sm font-bold text-stone-900">Agenda Kronologis Persiapan</h2>
-          <p class="text-xs text-stone-500">Urutan tugas terdekat berdasarkan batas waktu pelaksanaan</p>
-        </div>
-        <span class="text-xs font-semibold px-2 py-0.5 rounded bg-stone-200 text-stone-700">
-          {agendaTasks.length} Tugas Terdaftar
-        </span>
-      </div>
-
-      {#if agendaTasks.length === 0}
-        <div class="p-8 text-center text-xs text-stone-400 italic">
-          Tidak ada tugas yang sesuai dengan kriteria filter saat ini.
-        </div>
-      {:else}
-        <div class="divide-y divide-stone-100">
-          {#each agendaTasks as task}
-            {@const isOverdue = isTaskOverdue(task)}
-            {@const diffInfo = getDeadlineDiffText(task.dueDate)}
-            <div class="p-3.5 hover:bg-stone-50/80 transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 group">
-              <!-- Checkbox & Main Info -->
-              <div class="flex items-start gap-3 flex-1">
-                <button
-                  type="button"
-                  onclick={() => toggleDone(task)}
-                  class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer shrink-0 {task.status ===
-                  'done'
-                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'border-stone-300 hover:border-stone-500 bg-white'}"
-                >
-                  {#if task.status === "done"}
-                    <Check class="w-3 h-3 stroke-[3]" />
-                  {/if}
-                </button>
-
-                <div class="space-y-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onclick={() => openDetailModal(task)}
-                      class="text-left text-xs font-semibold text-stone-900 hover:text-stone-600 cursor-pointer {task.status ===
-                      'done'
-                        ? 'line-through text-stone-400'
-                        : ''}"
-                    >
-                      {task.title}
-                    </button>
-
-                    {#if task.milestoneLabel}
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 bg-stone-100 text-stone-700 rounded border border-stone-200">
-                        {task.milestoneLabel}
-                      </span>
-                    {/if}
-
-                    <span class="text-[9px] px-1.5 py-0.5 bg-stone-50 text-stone-600 rounded border border-stone-200">
-                      {task.category || "Umum"}
-                    </span>
-
-                    {#if task.priority === "high"}
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 bg-rose-50 text-rose-700 rounded border border-rose-200">
-                        Prioritas Tinggi
-                      </span>
-                    {/if}
-                  </div>
-
-                  {#if task.notes}
-                    <div class="text-[11px] text-stone-500 line-clamp-1 prose-vendor">
-                      {@html task.notes}
-                    </div>
-                  {/if}
-                </div>
-              </div>
-
-              <!-- Status, Due Date & Actions -->
-              <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end shrink-0 text-xs">
-                <!-- Status Badge -->
-                <span class="text-[10px] font-semibold px-2 py-0.5 rounded border {task.status === 'done' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : task.status === 'in_progress' ? 'bg-amber-50 text-amber-800 border-amber-200' : task.status === 'blocked' ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-stone-100 text-stone-700 border-stone-200'}">
-                  {task.status.toUpperCase()}
-                </span>
-
-                <!-- Due date & Countdown -->
-                <div class="text-right">
-                  <span class="text-[11px] font-medium text-stone-700 block">
-                    {task.dueDate ? task.dueDate.split("T")[0] : "-"}
-                  </span>
-                  {#if diffInfo && task.status !== "done"}
-                    <span class="text-[10px] font-semibold {diffInfo.isPast ? 'text-rose-600' : 'text-amber-800'}">
-                      {diffInfo.text}
-                    </span>
-                  {/if}
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onclick={() => openDetailModal(task)}
-                    class="p-1.5 rounded hover:bg-stone-200 text-stone-600 transition-colors cursor-pointer"
-                    title="Lihat Detail"
-                  >
-                    <Eye class="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onclick={() => openEditModal(task)}
-                    class="p-1.5 rounded hover:bg-stone-200 text-stone-600 transition-colors cursor-pointer"
-                    title="Edit Task"
-                  >
-                    <Pencil class="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onclick={() => openDeleteModal(task)}
-                    class="p-1.5 rounded hover:bg-rose-100 text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
-                    title="Hapus Task"
-                  >
-                    <Trash2 class="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </div>
   {/if}
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════════════ -->
-<!-- MODAL: TAMBAH TASK BARU (Dengan WYSIWYG Notes - Permintaan #4)         -->
-<!-- ═══════════════════════════════════════════════════════════════════════ -->
-{#if showAddModal}
-  <div class="fixed inset-0 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-    <div class="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-stone-200 my-8">
-      <div class="flex justify-between items-center pb-2 border-b border-stone-100">
-        <h3 class="font-bold text-sm text-stone-900">Tambah Task Persiapan Baru</h3>
-        <button
-          onclick={() => (showAddModal = false)}
-          class="p-1 rounded-md text-stone-400 hover:text-stone-700 cursor-pointer"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
+<!-- Modal Tambah Jadwal -->
+<ModalSheet
+  open={showAddModal}
+  title="Tambah Jadwal Baru"
+  maxWidth="max-w-lg"
+  onclose={() => (showAddModal = false)}
+>
+  <ToastBanner message={addErrorMsg} tone="error" />
 
-      <form onsubmit={handleCreateTask} class="space-y-3.5">
-        <div>
-          <label for="tTitle" class="block text-xs font-medium text-stone-700 mb-1">
-            Judul Task <span class="text-rose-500">*</span>
-          </label>
-          <input
-            id="tTitle"
-            type="text"
-            bind:value={title}
-            required
-            placeholder="cth. Booking Venue & Pembayaran DP"
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-stone-800"
-          />
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="tCat" class="block text-xs font-medium text-stone-700 mb-1">
-              Kategori
-            </label>
-            <input
-              id="tCat"
-              type="text"
-              bind:value={category}
-              placeholder="cth. Venue, Katering, Busana"
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-stone-800"
-            />
-          </div>
-
-          <div>
-            <label for="tPri" class="block text-xs font-medium text-stone-700 mb-1">
-              Prioritas
-            </label>
-            <select
-              id="tPri"
-              bind:value={priority}
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none bg-white"
-            >
-              <option value="high">Tinggi (High Priority)</option>
-              <option value="medium">Sedang (Medium)</option>
-              <option value="low">Rendah (Low)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="tDue" class="block text-xs font-medium text-stone-700 mb-1">
-              Batas Waktu (Due Date)
-            </label>
-            <input
-              id="tDue"
-              type="date"
-              bind:value={dueDate}
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none bg-white"
-            />
-          </div>
-
-          <div>
-            <label for="tVen" class="block text-xs font-medium text-stone-700 mb-1">
-              Hubungkan ke Vendor (Opsional)
-            </label>
-            <select
-              id="tVen"
-              bind:value={vendorId}
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none bg-white"
-            >
-              <option value="">-- Tanpa Vendor --</option>
-              {#each data.vendors || [] as v}
-                <option value={v.id}>{v.name} ({v.category})</option>
-              {/each}
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label for="tDep" class="block text-xs font-medium text-stone-700 mb-1">
-            Dependensi (Task yang harus selesai sebelum ini)
-          </label>
-          <select
-            id="tDep"
-            multiple
-            bind:value={selectedDeps}
-            class="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 h-20 focus:outline-none bg-white"
-          >
-            {#each data.tasks as t}
-              <option value={t.id}>{t.title} ({t.status})</option>
-            {/each}
-          </select>
-          <span class="text-[10px] text-stone-400">
-            Tahan Ctrl (Windows) / Cmd (Mac) untuk memilih lebih dari satu
-          </span>
-        </div>
-
-        <!-- WYSIWYG Notes (Permintaan #4) -->
-        <div>
-          <label for="tNot" class="block text-xs font-medium text-stone-700 mb-1">
-            Catatan Tambahan & Instruksi Teknis (WYSIWYG Editor)
-          </label>
-          <RichTextEditor
-            bind:value={notes}
-            placeholder="Tulis rincian PIC, instruksi teknis, dokumen yang diperlukan, nomor kontak darurat..."
-            minHeight="100px"
-            maxHeight="220px"
-          />
-        </div>
-
-        <div class="flex justify-end space-x-2 pt-3 border-t border-stone-100">
-          <button
-            type="button"
-            onclick={() => (showAddModal = false)}
-            class="px-3.5 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200 hover:bg-stone-50 cursor-pointer"
-          >
-            Batal
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            class="px-4 py-1.5 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-lg transition-colors cursor-pointer shadow-2xs"
-          >
-            {isSubmitting ? "Menyimpan..." : "Simpan Task"}
-          </button>
-        </div>
-      </form>
+  <form onsubmit={handleCreateTask} class="space-y-4">
+    <div>
+      <label for="tTitle" class="block text-sm font-semibold text-stone-800 mb-1.5">
+        Nama Jadwal / Kegiatan <span class="text-rose-700">*</span>
+      </label>
+      <input
+        id="tTitle"
+        type="text"
+        bind:value={title}
+        required
+        placeholder="Contoh: Cicip menu katering atau bayar DP gedung"
+        class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
+      />
     </div>
-  </div>
-{/if}
 
-<!-- ═══════════════════════════════════════════════════════════════════════ -->
-<!-- MODAL: EDIT TASK (Permintaan #2 & #4)                                  -->
-<!-- ═══════════════════════════════════════════════════════════════════════ -->
-{#if showEditModal}
-  <div class="fixed inset-0 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-    <div class="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-stone-200 my-8">
-      <div class="flex justify-between items-center pb-2 border-b border-stone-100">
-        <div>
-          <h3 class="font-bold text-sm text-stone-900">Edit Task Persiapan</h3>
-          <p class="text-[11px] text-stone-500">Perbarui jadwal, status, PIC, dan rincian catatan</p>
-        </div>
-        <button
-          onclick={() => (showEditModal = false)}
-          class="p-1 rounded-md text-stone-400 hover:text-stone-700 cursor-pointer"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-
-      <form onsubmit={handleUpdateTask} class="space-y-3.5">
-        <div>
-          <label for="editTTitle" class="block text-xs font-medium text-stone-700 mb-1">
-            Judul Task <span class="text-rose-500">*</span>
-          </label>
-          <input
-            id="editTTitle"
-            type="text"
-            bind:value={editTitle}
-            required
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-stone-800"
-          />
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="editTCat" class="block text-xs font-medium text-stone-700 mb-1">
-              Kategori
-            </label>
-            <input
-              id="editTCat"
-              type="text"
-              bind:value={editCategory}
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none focus:ring-1 focus:ring-stone-800"
-            />
-          </div>
-
-          <div>
-            <label for="editTPri" class="block text-xs font-medium text-stone-700 mb-1">
-              Prioritas
-            </label>
-            <select
-              id="editTPri"
-              bind:value={editPriority}
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none bg-white"
-            >
-              <option value="high">Tinggi (High Priority)</option>
-              <option value="medium">Sedang (Medium)</option>
-              <option value="low">Rendah (Low)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="editTStat" class="block text-xs font-medium text-stone-700 mb-1">
-              Status Pengerjaan
-            </label>
-            <select
-              id="editTStat"
-              bind:value={editStatus}
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none bg-white font-medium"
-            >
-              <option value="todo">To Do (Belum Mulai)</option>
-              <option value="in_progress">In Progress (Sedang Dikerjakan)</option>
-              <option value="blocked">Blocked (Terkendala)</option>
-              <option value="done">Done (Selesai)</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="editTDue" class="block text-xs font-medium text-stone-700 mb-1">
-              Batas Waktu (Due Date)
-            </label>
-            <input
-              id="editTDue"
-              type="date"
-              bind:value={editDueDate}
-              class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none bg-white"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label for="editTVen" class="block text-xs font-medium text-stone-700 mb-1">
-            Hubungkan ke Vendor (Opsional)
-          </label>
-          <select
-            id="editTVen"
-            bind:value={editVendorId}
-            class="w-full px-3 py-2 text-xs rounded-lg border border-stone-300 focus:outline-none bg-white"
-          >
-            <option value="">-- Tanpa Vendor --</option>
-            {#each data.vendors || [] as v}
-              <option value={v.id}>{v.name} ({v.category})</option>
-            {/each}
-          </select>
-        </div>
-
-        <div>
-          <label for="editTDep" class="block text-xs font-medium text-stone-700 mb-1">
-            Dependensi (Task yang harus selesai sebelum ini)
-          </label>
-          <select
-            id="editTDep"
-            multiple
-            bind:value={editSelectedDeps}
-            class="w-full px-3 py-1.5 text-xs rounded-lg border border-stone-300 h-20 focus:outline-none bg-white"
-          >
-            {#each data.tasks.filter((t: any) => t.id !== editId) as t}
-              <option value={t.id}>{t.title} ({t.status})</option>
-            {/each}
-          </select>
-          <span class="text-[10px] text-stone-400">
-            Tahan Ctrl / Cmd untuk memilih beberapa tugas prasyarat
-          </span>
-        </div>
-
-        <!-- WYSIWYG Editor untuk Catatan Tambahan (Permintaan #4) -->
-        <div>
-          <label for="editTNot" class="block text-xs font-medium text-stone-700 mb-1">
-            Catatan Tambahan & Instruksi Teknis (WYSIWYG Editor)
-          </label>
-          <RichTextEditor
-            bind:value={editNotes}
-            placeholder="Tulis rincian PIC, instruksi teknis, kontak vendor, rundown detail..."
-            minHeight="110px"
-            maxHeight="240px"
-          />
-        </div>
-
-        <div class="flex justify-between items-center pt-3 border-t border-stone-100">
-          <button
-            type="button"
-            onclick={() => {
-              showEditModal = false;
-              openDeleteModal({ id: editId, title: editTitle });
-            }}
-            class="px-3 py-1.5 text-xs font-medium text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
-          >
-            <Trash2 class="w-3.5 h-3.5" />
-            <span>Hapus Task</span>
-          </button>
-
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              onclick={() => (showEditModal = false)}
-              class="px-3.5 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200 hover:bg-stone-50 cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={isEditing}
-              class="px-4 py-1.5 text-xs font-semibold text-white bg-stone-900 hover:bg-stone-800 rounded-lg transition-colors cursor-pointer shadow-2xs"
-            >
-              {isEditing ? "Menyimpan..." : "Simpan Perubahan"}
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-{/if}
-
-<!-- ═══════════════════════════════════════════════════════════════════════ -->
-<!-- MODAL: DETAIL TASK                                                     -->
-<!-- ═══════════════════════════════════════════════════════════════════════ -->
-{#if showDetailModal && viewingTask}
-  {@const diffInfo = getDeadlineDiffText(viewingTask.dueDate)}
-  {@const linkedVendor = (data.vendors || []).find((v: any) => v.id === viewingTask.vendorId)}
-  <div class="fixed inset-0 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
-    <div class="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-stone-200 my-8">
-      <div class="flex justify-between items-start pb-2 border-b border-stone-100">
-        <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border {viewingTask.status === 'done' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : viewingTask.status === 'in_progress' ? 'bg-amber-50 text-amber-800 border-amber-200' : viewingTask.status === 'blocked' ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-stone-100 text-stone-700 border-stone-200'}">
-              {viewingTask.status.toUpperCase()}
-            </span>
-            {#if viewingTask.milestoneLabel}
-              <span class="text-[10px] font-bold px-2 py-0.5 bg-stone-100 text-stone-700 rounded border border-stone-200">
-                Milestone {viewingTask.milestoneLabel}
-              </span>
-            {/if}
-            {#if viewingTask.priority === "high"}
-              <span class="text-[10px] font-bold px-2 py-0.5 bg-rose-50 text-rose-700 rounded border border-rose-200">
-                Prioritas Tinggi
-              </span>
-            {/if}
-          </div>
-          <h3 class="font-bold text-base text-stone-900 mt-2">
-            {viewingTask.title}
-          </h3>
-        </div>
-        <button
-          onclick={() => (showDetailModal = false)}
-          class="p-1 rounded-md text-stone-400 hover:text-stone-700 cursor-pointer"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-
-      <!-- Quick Details Grid -->
-      <div class="grid grid-cols-2 gap-3 text-xs bg-stone-50 p-3 rounded-lg border border-stone-200">
-        <div>
-          <span class="text-stone-400 block text-[10px]">Kategori</span>
-          <span class="font-medium text-stone-800">{viewingTask.category || "Umum"}</span>
-        </div>
-        <div>
-          <span class="text-stone-400 block text-[10px]">Batas Waktu (Due Date)</span>
-          <span class="font-medium text-stone-800">
-            {viewingTask.dueDate ? viewingTask.dueDate.split("T")[0] : "-"}
-            {#if diffInfo}
-              <span class="text-[10px] font-semibold ml-1 {diffInfo.isPast ? 'text-rose-600' : 'text-amber-800'}">
-                ({diffInfo.text})
-              </span>
-            {/if}
-          </span>
-        </div>
-        {#if linkedVendor}
-          <div class="col-span-2 flex items-center gap-1.5 pt-1 border-t border-stone-200">
-            <Building2 class="w-3.5 h-3.5 text-stone-500" />
-            <span class="text-stone-700">Vendor Terkait: <strong>{linkedVendor.name}</strong> ({linkedVendor.category})</span>
-          </div>
-        {/if}
-      </div>
-
-      <!-- Notes Content Formatted with WYSIWYG -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div>
-        <h4 class="text-xs font-bold text-stone-800 mb-1.5">
-          Catatan & Instruksi Teknis
-        </h4>
-        {#if viewingTask.notes}
-          <div class="p-3 bg-stone-50/80 rounded-lg border border-stone-200 text-xs text-stone-800 prose-vendor overflow-y-auto max-h-52">
-            {@html viewingTask.notes}
-          </div>
-        {:else}
-          <p class="text-xs text-stone-400 italic">Belum ada catatan tambahan.</p>
-        {/if}
+        <label for="tCat" class="block text-sm font-semibold text-stone-800 mb-1.5">
+          Kategori
+        </label>
+        <input
+          id="tCat"
+          type="text"
+          bind:value={category}
+          placeholder="Contoh: Gedung, Katering, Busana"
+          class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
+        />
       </div>
 
-      <div class="flex justify-between items-center pt-3 border-t border-stone-100">
-        <div class="flex items-center gap-1.5">
-          <button
-            type="button"
-            onclick={() => {
-              showDetailModal = false;
-              openEditModal(viewingTask);
-            }}
-            class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-stone-900 text-white hover:bg-stone-800 transition-colors inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Pencil class="w-3 h-3" />
-            <span>Edit Task</span>
-          </button>
-          <button
-            type="button"
-            onclick={() => {
-              showDetailModal = false;
-              openDeleteModal(viewingTask);
-            }}
-            class="px-3 py-1.5 text-xs font-medium rounded-lg text-rose-600 hover:bg-rose-50 transition-colors inline-flex items-center gap-1 cursor-pointer"
-          >
-            <Trash2 class="w-3 h-3" />
-            <span>Hapus</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onclick={() => (showDetailModal = false)}
-          class="px-3 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200 hover:bg-stone-50 cursor-pointer"
+      <div>
+        <label for="tPri" class="block text-sm font-semibold text-stone-800 mb-1.5">
+          Prioritas
+        </label>
+        <select
+          id="tPri"
+          bind:value={priority}
+          class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
         >
-          Tutup
-        </button>
+          <option value="high">Penting / Mendesak</option>
+          <option value="medium">Normal</option>
+          <option value="low">Bisa Menyusul</option>
+        </select>
       </div>
     </div>
-  </div>
-{/if}
 
-<!-- ═══════════════════════════════════════════════════════════════════════ -->
-<!-- MODAL: HAPUS TASK (Permintaan #2)                                      -->
-<!-- ═══════════════════════════════════════════════════════════════════════ -->
-{#if showDeleteModal && deletingTask}
-  <div class="fixed inset-0 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl max-w-sm w-full p-5 space-y-4 shadow-xl border border-stone-200">
-      <div class="flex items-start gap-3">
-        <div class="p-2 rounded-full bg-rose-50 border border-rose-200 text-rose-600 shrink-0">
-          <Trash2 class="w-5 h-5" />
-        </div>
-        <div class="space-y-1">
-          <h3 class="font-bold text-sm text-stone-900">Hapus Task Ini?</h3>
-          <p class="text-xs text-stone-500">
-            Tugas <strong>"{deletingTask.title}"</strong> akan dihapus permanen dari timeline.
-          </p>
-        </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label for="tDue" class="block text-sm font-semibold text-stone-800 mb-1.5">
+          Tanggal Pelaksanaan / Tenggat
+        </label>
+        <input
+          id="tDue"
+          type="date"
+          bind:value={dueDate}
+          class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
+        />
       </div>
 
-      <div class="flex justify-end gap-2 pt-2 border-t border-stone-100">
-        <button
-          type="button"
-          onclick={() => {
-            showDeleteModal = false;
-            deletingTask = null;
-          }}
-          class="px-3 py-1.5 text-xs text-stone-600 rounded-lg border border-stone-200 hover:bg-stone-50 cursor-pointer"
+      <div>
+        <label for="tVen" class="block text-sm font-semibold text-stone-800 mb-1.5">
+          Vendor Terkait (Opsional)
+        </label>
+        <select
+          id="tVen"
+          bind:value={vendorId}
+          class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
         >
-          Batal
-        </button>
-        <button
-          type="button"
-          disabled={isDeleting}
-          onclick={handleDeleteTask}
-          class="px-3.5 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-colors cursor-pointer shadow-2xs"
-        >
-          {isDeleting ? "Menghapus..." : "Ya, Hapus"}
-        </button>
+          <option value="">Tanpa Vendor</option>
+          {#each data.vendors || [] as v}
+            <option value={v.id}>{v.name}</option>
+          {/each}
+        </select>
       </div>
     </div>
-  </div>
-{/if}
+
+    <div>
+      <span class="block text-sm font-semibold text-stone-800 mb-1.5">
+        Catatan & Rincian
+      </span>
+      <RichTextEditor
+        bind:value={notes}
+        placeholder="Tulis lokasi pertemuan, nama kontak, atau daftar hal yang perlu dibawa..."
+        minHeight="100px"
+        maxHeight="200px"
+      />
+    </div>
+
+    <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
+      <button
+        type="button"
+        onclick={() => (showAddModal = false)}
+        class="min-h-[44px] px-4 py-2 text-sm font-semibold text-stone-700 rounded-xl border border-stone-300 hover:bg-stone-50"
+      >
+        Batal
+      </button>
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        class="min-h-[44px] px-5 py-2 text-sm font-semibold text-white bg-stone-900 hover:bg-stone-800 disabled:opacity-50 rounded-xl"
+      >
+        {isSubmitting ? "Menyimpan..." : "Simpan Jadwal"}
+      </button>
+    </div>
+  </form>
+</ModalSheet>
+
+<!-- Modal Edit Jadwal -->
+<ModalSheet
+  open={showEditModal}
+  title="Ubah Jadwal"
+  maxWidth="max-w-lg"
+  onclose={() => (showEditModal = false)}
+>
+  <ToastBanner message={editErrorMsg} tone="error" />
+
+  <form onsubmit={handleUpdateTask} class="space-y-4">
+    <div>
+      <label for="editTTitle" class="block text-sm font-semibold text-stone-800 mb-1.5">
+        Nama Jadwal <span class="text-rose-700">*</span>
+      </label>
+      <input
+        id="editTTitle"
+        type="text"
+        bind:value={editTitle}
+        required
+        class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
+      />
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label for="editTCat" class="block text-sm font-semibold text-stone-800 mb-1.5">
+          Kategori
+        </label>
+        <input
+          id="editTCat"
+          type="text"
+          bind:value={editCategory}
+          class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
+        />
+      </div>
+
+      <div>
+        <label for="editTStat" class="block text-sm font-semibold text-stone-800 mb-1.5">
+          Status
+        </label>
+        <select
+          id="editTStat"
+          bind:value={editStatus}
+          class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
+        >
+          <option value="todo">Belum Mulai</option>
+          <option value="in_progress">Dikerjakan</option>
+          <option value="blocked">Tertunda</option>
+          <option value="done">Selesai</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label for="editTDue" class="block text-sm font-semibold text-stone-800 mb-1.5">
+          Tanggal
+        </label>
+        <input
+          id="editTDue"
+          type="date"
+          bind:value={editDueDate}
+          class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
+        />
+      </div>
+
+      <div>
+        <label for="editTPri" class="block text-sm font-semibold text-stone-800 mb-1.5">
+          Prioritas
+        </label>
+        <select
+          id="editTPri"
+          bind:value={editPriority}
+          class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
+        >
+          <option value="high">Penting / Mendesak</option>
+          <option value="medium">Normal</option>
+          <option value="low">Bisa Menyusul</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label for="editTVen" class="block text-sm font-semibold text-stone-800 mb-1.5">
+        Vendor Terkait (Opsional)
+      </label>
+      <select
+        id="editTVen"
+        bind:value={editVendorId}
+        class="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-stone-300 bg-white text-stone-900"
+      >
+        <option value="">Tanpa Vendor</option>
+        {#each data.vendors || [] as v}
+          <option value={v.id}>{v.name}</option>
+        {/each}
+      </select>
+    </div>
+
+    <div>
+      <span class="block text-sm font-semibold text-stone-800 mb-1.5">
+        Catatan & Rincian
+      </span>
+      <RichTextEditor bind:value={editNotes} minHeight="100px" maxHeight="220px" />
+    </div>
+
+    <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
+      <button
+        type="button"
+        onclick={() => (showEditModal = false)}
+        class="min-h-[44px] px-4 py-2 text-sm font-semibold text-stone-700 rounded-xl border border-stone-300 hover:bg-stone-50"
+      >
+        Batal
+      </button>
+      <button
+        type="submit"
+        disabled={isEditing}
+        class="min-h-[44px] px-5 py-2 text-sm font-semibold text-white bg-stone-900 hover:bg-stone-800 disabled:opacity-50 rounded-xl"
+      >
+        {isEditing ? "Menyimpan..." : "Simpan Perubahan"}
+      </button>
+    </div>
+  </form>
+</ModalSheet>
+
+<!-- Modal Detail Jadwal -->
+<ModalSheet
+  open={showDetailModal && Boolean(viewingTask)}
+  title={viewingTask?.title || "Detail Jadwal"}
+  maxWidth="max-w-lg"
+  onclose={() => (showDetailModal = false)}
+>
+  {#if viewingTask}
+    {@const diffInfo = getDeadlineDiffText(viewingTask.dueDate)}
+    {@const linkedVendor = (data.vendors || []).find((v: any) => v.id === viewingTask.vendorId)}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm bg-stone-50 p-3.5 rounded-xl border border-stone-200">
+      <div>
+        <div class="text-xs text-stone-600">Status</div>
+        <div class="font-bold text-stone-900">{statusLabels[viewingTask.status] || viewingTask.status}</div>
+      </div>
+      <div>
+        <div class="text-xs text-stone-600">Tanggal</div>
+        <div class="font-bold text-stone-900">
+          {viewingTask.dueDate ? viewingTask.dueDate.split("T")[0] : "Belum diatur"}
+          {#if diffInfo}
+            <span class="text-xs font-semibold ml-1 {diffInfo.isPast ? 'text-rose-800' : 'text-[#735d33]'}">
+              ({diffInfo.text})
+            </span>
+          {/if}
+        </div>
+      </div>
+      {#if linkedVendor}
+        <div class="sm:col-span-2 flex items-center gap-2 pt-2 border-t border-stone-200">
+          <Building2 class="w-4 h-4 text-stone-600" aria-hidden="true" />
+          <span>Vendor: <strong>{linkedVendor.name}</strong></span>
+        </div>
+      {/if}
+    </div>
+
+    <div class="space-y-1.5">
+      <div class="text-sm font-bold text-stone-900">Catatan</div>
+      {#if viewingTask.notes}
+        <div class="p-3.5 bg-stone-50 rounded-xl border border-stone-200 text-sm text-stone-800 prose-vendor max-h-56 overflow-y-auto">
+          {@html viewingTask.notes}
+        </div>
+      {:else}
+        <p class="text-sm text-stone-600">Belum ada catatan tambahan.</p>
+      {/if}
+    </div>
+
+    <div class="flex flex-col-reverse sm:flex-row sm:justify-between gap-2.5 pt-2 border-t border-stone-200">
+      <button
+        type="button"
+        onclick={() => {
+          const target = viewingTask;
+          showDetailModal = false;
+          openDeleteModal(target);
+        }}
+        class="min-h-[44px] px-4 py-2 text-sm font-semibold rounded-xl text-rose-800 border border-rose-200 hover:bg-rose-50 inline-flex items-center justify-center gap-1.5"
+      >
+        <Trash2 class="w-4 h-4" aria-hidden="true" />
+        <span>Hapus</span>
+      </button>
+
+      <button
+        type="button"
+        onclick={() => {
+          const target = viewingTask;
+          showDetailModal = false;
+          openEditModal(target);
+        }}
+        class="min-h-[44px] px-5 py-2 text-sm font-semibold rounded-xl bg-stone-900 text-white hover:bg-stone-800 inline-flex items-center justify-center gap-1.5"
+      >
+        <Pencil class="w-4 h-4" aria-hidden="true" />
+        <span>Ubah Jadwal</span>
+      </button>
+    </div>
+  {/if}
+</ModalSheet>
+
+<ConfirmDialog
+  open={confirmState.open}
+  title="Hapus jadwal ini?"
+  message={confirmState.task ? `Jadwal "${confirmState.task.title}" akan dihapus permanen.` : ""}
+  tone="danger"
+  confirmLabel="Ya, Hapus"
+  loading={confirmState.loading}
+  onconfirm={handleDeleteTask}
+  oncancel={() => (confirmState = { open: false, task: null, loading: false })}
+/>
 
 <style>
   @media print {

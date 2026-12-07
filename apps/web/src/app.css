@@ -4,6 +4,7 @@
   --color-wedding-bg: #faf6ed;
   --color-wedding-pine: #2c3834;
   --color-wedding-gold: #8f7440;
+  --color-wedding-gold-text: #735d33;
   --color-wedding-white: #fefefe;
   --color-wedding-dark: #15211b;
 
@@ -12,7 +13,7 @@
   --color-stone-200: #e5ded2;
   --color-stone-300: #cfc5b5;
   --color-stone-400: #a79c8a;
-  --color-stone-500: #7e7362;
+  --color-stone-500: #6b6152;
   --color-stone-600: #5c5447;
   --color-stone-700: #424e49;
   --color-stone-800: #2c3834;
@@ -34,8 +35,9 @@
 
 @layer base {
   :root {
-    --wedding-primary: #8f7440;
-    --wedding-primary-hover: #735d33;
+    --wedding-primary: #735d33;
+    --wedding-primary-hover: #5c4a29;
+    --wedding-accent-border: #8f7440;
     --wedding-bg: #faf6ed;
     --wedding-card: #fefefe;
     --wedding-text: #15211b;
@@ -45,14 +47,75 @@
     --wedding-dark: #15211b;
   }
 
+  html {
+    scroll-padding-bottom: 6rem;
+    overflow-x: clip;
+  }
+
   body {
     background-color: var(--wedding-bg);
     color: var(--wedding-text);
     font-family:
-      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter",
-      "Helvetica Neue", sans-serif;
-    min-height: 100vh;
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+      sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    min-height: 100dvh;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid #15211b;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

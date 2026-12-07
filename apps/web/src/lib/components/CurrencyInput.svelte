@@ -104,11 +104,11 @@
 </script>
 
 <div
-  class="relative flex items-stretch w-full rounded-lg border border-stone-300 bg-white transition-all shadow-2xs focus-within:border-stone-800 focus-within:ring-2 focus-within:ring-stone-800/10 {className}"
+  class="relative flex items-stretch w-full min-h-[44px] rounded-lg border border-stone-300 bg-white transition-colors focus-within:border-stone-900 focus-within:ring-2 focus-within:ring-stone-900/15 {className}"
 >
   {#if prefix}
     <div
-      class="px-2.5 sm:px-3 bg-stone-50 border-r border-stone-200 text-stone-500 font-mono text-xs flex items-center justify-center select-none shrink-0 rounded-l-lg font-medium"
+      class="px-3 bg-stone-50 border-r border-stone-200 text-stone-600 text-sm flex items-center justify-center select-none shrink-0 rounded-l-lg font-medium"
     >
       {prefix}
     </div>
@@ -125,6 +125,6 @@
     {placeholder}
     {required}
     {disabled}
-    class="w-full px-3 py-2 text-xs sm:text-sm font-mono text-stone-900 bg-transparent rounded-r-lg focus:outline-none tabular-nums placeholder:text-stone-400 disabled:bg-stone-50 disabled:text-stone-400"
+    class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm text-stone-900 bg-transparent rounded-r-lg focus:outline-none tabular-nums placeholder:text-stone-500 disabled:bg-stone-50 disabled:text-stone-500"
   />
 </div>
